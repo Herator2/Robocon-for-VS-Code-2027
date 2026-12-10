@@ -4,8 +4,57 @@
   "version": "0.0.0",
   "private": true,
   "publisher": "robocon-dashboard",
-  "engines": { "vscode": "^1.90.0" },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
   "main": "./out/extension.js",
-  "activationEvents": ["onStartupFinished"],
-  "contributes": {}
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "robocon.addRobot",
+        "title": "Robocon: Add Robot"
+      },
+      {
+        "command": "robocon.run",
+        "title": "Robocon: Run"
+      },
+      {
+        "command": "robocon.stop",
+        "title": "Robocon: Stop"
+      },
+      {
+        "command": "robocon.restart",
+        "title": "Robocon: Restart (reset robot)"
+      },
+      {
+        "command": "robocon.selectZoneMode",
+        "title": "Robocon: Select Zone and Mode"
+      },
+      {
+        "command": "robocon.showLog",
+        "title": "Robocon: Show Log"
+      }
+    ],
+    "configuration": {
+      "title": "Robocon",
+      "properties": {
+        "robocon.host": {
+          "type": "string",
+          "default": "robot.local",
+          "description": "Robot hostname or IP."
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "fflate": "^0.8.4",
+    "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2",
+    "robocon-fake-core": "*"
+  }
 }
