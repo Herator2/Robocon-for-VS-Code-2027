@@ -9,7 +9,7 @@ A VS Code extension for RoboCon Gen 2 BrainBoxes (Shepherd v5). Edit your code i
 
 ## Install
 
-Download the latest `.vsix` from [Releases](https://github.com/Herator2/robocon-dashboard/releases), then in VS Code run **Extensions: Install from VSIX...**.
+Download the latest `.vsix` from [Releases](https://github.com/Herator2/Robocon-for-VS-Code-2027/releases), then in VS Code run **Extensions: Install from VSIX...**.
 
 ## Develop
 
