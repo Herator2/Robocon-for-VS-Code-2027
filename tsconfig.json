@@ -1,0 +1,8 @@
+{
+  "files": [],
+  "references": [
+    { "path": "extension" },
+    { "path": "fake-core" },
+    { "path": "test/contract" }
+  ]
+}
