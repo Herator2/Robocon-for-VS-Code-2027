@@ -1,0 +1,9 @@
+import { startFakeCore } from "robocon-fake-core";
+
+// With ROBOT_URL set the tests run against that brain; otherwise against an in-process fake core.
+export default async function setup() {
+  if (process.env.ROBOT_URL) return;
+  const core = await startFakeCore({ httpPort: 0 });
+  process.env.ROBOT_URL = core.httpUrl;
+  return () => core.close();
+}

@@ -1,5 +1,6 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "rootDir": ".", "outDir": "out", "noEmit": false },
-  "include": ["*.ts"]
+  "include": ["*.ts"],
+  "references": [{ "path": "../../fake-core" }]
 }
