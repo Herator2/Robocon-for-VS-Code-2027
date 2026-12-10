@@ -2,6 +2,10 @@ import { EventEmitter } from "node:events";
 import { ShepherdClient, type Endpoints, type Mode, type RunState, type Zone } from "../shepherd/client";
 import { subscribe } from "../shepherd/topic";
 import { CLEAR_SCREEN } from "./logs";
+import { LogParser, type HardwareReport } from "./logParse";
+
+/** Samples kept per plotted series. */
+export const PLOT_HISTORY = 1000;
 
 /** The robot's comp-mode run limit. */
 export const COMP_LIMIT_MS = 180_000;
@@ -19,6 +23,8 @@ interface SessionEvents {
   change: [];
   /** Log text for the terminal. Includes the clear-screen sequence when the log restarts. */
   log: [string];
+  /** The hardware report or plotted series changed. */
+  telemetry: [];
 }
 
 /** What the robot is doing, as seen through its websockets, plus the commands that change it. */
@@ -28,6 +34,11 @@ export class RunSession extends EventEmitter<SessionEvents> {
   offline: string[] = [];
   /** The run this window started, if any, for the comp countdown. */
   run?: { zone: Zone; mode: Mode; startedAt: Date };
+  /** The last HARDWARE REPORT the robot printed. Kept after the log clears. */
+  hardware?: HardwareReport;
+  /** Values printed as `@@plot <series> <number>` during the current run. */
+  readonly plots = new Map<string, number[]>();
+  private readonly parser = new LogParser();
   private runStartedAt?: Date;
   /** The robot only announces state changes, not its current state, so this counts the messages seen. */
   private stateMessages = 0;
@@ -162,13 +173,25 @@ export class RunSession extends EventEmitter<SessionEvents> {
     if (clear >= 0) this.flushSave();
     this.logText = (clear < 0 ? this.logText : "") + text.slice(clear < 0 ? 0 : clear + CLEAR_SCREEN.length);
     this.emit("log", text);
+    if (clear >= 0) this.plots.clear();
+    const { hardware, samples } = this.parser.push(text);
+    for (const { series, value } of samples) {
+      const values = this.plots.get(series) ?? [];
+      this.plots.set(series, values);
+      if (values.push(value) > PLOT_HISTORY) values.shift();
+    }
+    if (hardware) this.hardware = hardware;
+    if (clear >= 0 || hardware || samples.length) this.emit("telemetry");
   }
 
   private resetLog(): void {
     this.flushSave();
     this.logText = "";
     this.decoder = new TextDecoder();
+    this.parser.reset();
+    this.plots.clear();
     this.emit("log", CLEAR_SCREEN);
+    this.emit("telemetry");
   }
 
   private onStatus(data: Buffer): void {

@@ -117,7 +117,7 @@ Known OS risks:
 
    Tested end to end against the fake core.
 4. **M3 Networking:** dongle and switch modes, the three OS backends, return to the original network, Reattach.
-5. **M4 Debugging:** clickable tracebacks mapped to workspace files, the hardware/battery panel, the camera panel with snapshots and recording, live `@@plot` telemetry.
+5. **M4 Debugging (done):** clickable tracebacks mapped to workspace files, the hardware/battery panel, the camera panel with snapshots and recording, live `@@plot` telemetry.
 6. **M5 Workflow:**
    - import from and optionally sync with the robot's project storage (Python only)
    - `#::sheep:` header snippets, hover help and validation
@@ -130,6 +130,12 @@ Known OS risks:
    - how log replay behaves
    - the timing of `user/state` changes
    - macOS dongle drivers
+
+## M4 formats
+- **Tracebacks:** `File "/var/shepherd/usercode/current/x.py", line N` in the log terminal opens the workspace's `x.py` at line N. Paths that would leave the workspace are ignored.
+- **Plots:** student code prints `@@plot <series> <number>` on its own line. The dashboard draws the last 1000 values per series and clears them when the robot clears its log.
+- **Hardware panel:** the `Key: value` lines of the HARDWARE REPORT (the real layout is unchecked until M6; the fake core's is the assumed one), with `Warnings` highlighted. The last report is kept after the log clears.
+- **Camera:** the `camera` topic's base64 frames. Snapshots go to `.robocon/snapshots/`. Recordings are numbered images in `.robocon/recordings/<time>/`, since an encoder would be a heavy dependency. The extension only connects to the camera while the dashboard is open.
 
 ## Non-goals
 - Blockly
