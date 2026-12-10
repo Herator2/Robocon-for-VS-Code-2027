@@ -1,0 +1,6 @@
+{
+  "Sheep project name": { "prefix": "sheep-name", "body": "#::sheep:project_name:${1:My robot}", "description": "Name shown in the log when the project loads" },
+  "Sheep 12V accessory power": { "prefix": "sheep-12v", "body": "#::sheep:enable_12v:${1|true,false|}", "description": "Switch 12V accessory power before the code runs" },
+  "Sheep 5V accessory power": { "prefix": "sheep-5v", "body": "#::sheep:enable_5v:${1|true,false|}", "description": "Switch 5V accessory power before the code runs" },
+  "Sheep servo start position": { "prefix": "sheep-servo", "body": "#::sheep:servo${1|0,1,2,3|}_pos:${2:0}", "description": "Set a servo's position before the code runs" }
+}

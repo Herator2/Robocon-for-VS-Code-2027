@@ -1,14 +1,15 @@
 {
-  "name": "robocon-dashboard-extension",
-  "displayName": "Robocon Dashboard",
+  "name": "robocon-vscode",
+  "displayName": "Robocon for VS Code",
   "version": "0.0.1",
   "private": true,
+  "license": "MIT",
   "publisher": "robocon-dashboard",
   "description": "Run and monitor a Robocon robot (Shepherd v5) from VS Code.",
   "icon": "icon.png",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Herator2/robocon-dashboard.git",
+    "url": "https://github.com/Herator2/Robocon-for-VS-Code-2027.git",
     "directory": "extension"
   },
   "engines": {
@@ -17,7 +18,7 @@
   "main": "./out/extension.js",
   "scripts": {
     "bundle": "node esbuild.mjs",
-    "package": "npm run bundle && vsce package --no-dependencies --skip-license --allow-missing-repository"
+    "package": "npm run bundle && vsce package --no-dependencies --allow-missing-repository"
   },
   "activationEvents": [
     "onStartupFinished"
@@ -33,6 +34,11 @@
         "title": "Robocon: Run"
       },
       {
+        "command": "robocon.runFile",
+        "title": "Robocon: Run This File",
+        "icon": "$(play)"
+      },
+      {
         "command": "robocon.stop",
         "title": "Robocon: Stop"
       },
@@ -45,10 +51,92 @@
         "title": "Robocon: Select Zone and Mode"
       },
       {
+        "command": "robocon.disconnect",
+        "title": "Robocon: Disconnect (return to your Wi-Fi)"
+      },
+      {
+        "command": "robocon.reattach",
+        "title": "Robocon: Reattach (rejoin the robot and show its log)"
+      },
+      {
+        "command": "robocon.openDashboard",
+        "title": "Robocon: Open Dashboard (hardware, plots, camera)"
+      },
+      {
         "command": "robocon.showLog",
         "title": "Robocon: Show Log"
+      },
+      {
+        "command": "robocon.importProjects",
+        "title": "Robocon: Import Projects from Robot"
+      },
+      {
+        "command": "robocon.saveProjects",
+        "title": "Robocon: Save Projects to Robot"
+      },
+      {
+        "command": "robocon.openDocs",
+        "title": "Robocon: Open Robot Docs"
+      },
+      {
+        "command": "robocon.openRulebook",
+        "title": "Robocon: Open Rulebook"
+      },
+      {
+        "command": "robocon.uploadTeamImage",
+        "title": "Robocon: Upload Team Image"
+      },
+      {
+        "command": "robocon.uploadPatch",
+        "title": "Robocon: Upload Patch"
+      },
+      {
+        "command": "robocon.openSettings",
+        "title": "Robocon: Open Settings",
+        "icon": "$(settings-gear)"
       }
     ],
+    "viewsContainers": {
+      "secondarySidebar": [
+        {
+          "id": "robocon",
+          "title": "Robocon",
+          "icon": "media/robot.svg"
+        }
+      ]
+    },
+    "views": {
+      "robocon": [
+        {
+          "type": "webview",
+          "id": "robocon.sidebar",
+          "name": "Robocon",
+          "icon": "media/robot.svg"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "robocon.openSettings",
+          "when": "view == robocon.sidebar",
+          "group": "navigation"
+        }
+      ],
+      "editor/title/run": [
+        {
+          "command": "robocon.runFile",
+          "when": "resourceLangId == python && resourceScheme == file",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "robocon.runFile",
+          "when": "editorLangId == python"
+        }
+      ]
+    },
     "configuration": {
       "title": "Robocon",
       "properties": {
@@ -56,9 +144,44 @@
           "type": "string",
           "default": "robot.local",
           "description": "Robot hostname or IP."
+        },
+        "robocon.ssid": {
+          "type": "string",
+          "default": "",
+          "description": "The robot's Wi-Fi network name. Empty means the extension never changes your network."
+        },
+        "robocon.networkMode": {
+          "type": "string",
+          "enum": [
+            "switch",
+            "dongle"
+          ],
+          "default": "switch",
+          "description": "switch: borrow your only Wi-Fi adapter and return it afterwards. dongle: keep a second adapter on the robot's network."
+        },
+        "robocon.dongleInterface": {
+          "type": "string",
+          "default": "",
+          "description": "Interface name of the second Wi-Fi adapter (dongle mode)."
+        },
+        "robocon.returnAfterPush": {
+          "type": "boolean",
+          "default": false,
+          "description": "Switch mode: go back to your own network as soon as the code is running (push and go), instead of when you run Disconnect (push and watch)."
+        },
+        "robocon.homeNetwork": {
+          "type": "string",
+          "default": "",
+          "description": "macOS: the network to return to, for when macOS will not say which one you are on."
         }
       }
-    }
+    },
+    "snippets": [
+      {
+        "language": "python",
+        "path": "./snippets/python.json"
+      }
+    ]
   },
   "dependencies": {
     "fflate": "^0.8.4",

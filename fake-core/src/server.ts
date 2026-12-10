@@ -22,6 +22,11 @@ export interface FakeCore {
   wsUrl: string;
   statusUrl: string;
   robot: Robot;
+  /** The robot's project storage (`/files/*`), name → content. */
+  projects: Map<string, string>;
+  /** What `/upload/team-image` and `/patch/upload` last received. */
+  teamImage?: { name: string; data: Uint8Array };
+  patches: Uint8Array[];
   close(): Promise<void>;
 }
 
@@ -35,6 +40,11 @@ export const DEFAULT_OPTIONS: FakeCoreOptions = {
 };
 
 const SERVICES = ["shepherd-app", "shepherd-run", "shepherd-ws", "shepherd-watch"];
+/** A 1x1 JPEG, sent as the fake camera's base64 frames. */
+const CAMERA_FRAME = Buffer.from(
+  "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=",
+);
+const CAMERA_FRAME_MS = 100;
 const STUB_DIR = path.join(__dirname, "..", "stub");
 
 class HttpError extends Error {
@@ -91,6 +101,11 @@ export async function startFakeCore(overrides: Partial<FakeCoreOptions> = {}): P
   const options = { ...DEFAULT_OPTIONS, ...overrides };
   const robot = new Robot({ compTimeoutMs: options.compTimeoutMs, python: options.python, stubDir: STUB_DIR });
   const serviceStatus = new Map(SERVICES.map((name) => [name, "online"]));
+  const projects = new Map<string, string>([
+    ["new_project.py", "#::sheep:project_name:New project\nimport robocon\n"],
+    ["nice_robot.py", "import robocon\n"],
+  ]);
+  const received: Pick<FakeCore, "teamImage" | "patches"> = { patches: [] };
   const faults = { httpErrors: [] as number[], uploadDelayMs: 0 };
 
   // Topic websocket (shepherd-ws): the topic is the URL path, every frame is binary.
@@ -103,6 +118,12 @@ export async function startFakeCore(overrides: Partial<FakeCoreOptions> = {}): P
     socket.on("close", () => topics.delete(socket));
     socket.on("error", () => {});
     if (topic === "robot/log") socket.send(robot.currentLog());
+    if (topic === "camera") {
+      // Like the real camera service, only stream while someone is listening.
+      const timer = setInterval(() => socket.send(CAMERA_FRAME), CAMERA_FRAME_MS);
+      socket.on("close", () => clearInterval(timer));
+      socket.send(CAMERA_FRAME);
+    }
   });
   const publish = (topic: string, payload: Buffer | object) => {
     const data = Buffer.isBuffer(payload) ? payload : Buffer.from(JSON.stringify(payload));
@@ -137,6 +158,9 @@ export async function startFakeCore(overrides: Partial<FakeCoreOptions> = {}): P
     const errorStatus = faults.httpErrors.shift();
     if (errorStatus) return text("injected error", "text/plain", errorStatus);
 
+    const file = /^\/files\/(load|save|delete)\/([^/]+)$/.exec(url.pathname);
+    if (file) return projectFile(req, file[1]!, decodeURIComponent(file[2]!), text);
+
     switch (route) {
       case "POST /control/start": {
         const { zone, mode } = await readJson(req);
@@ -153,6 +177,25 @@ export async function startFakeCore(overrides: Partial<FakeCoreOptions> = {}): P
       case "POST /upload/file":
         await upload(req);
         return text();
+      case "GET /files/list":
+        return text(JSON.stringify({ blocks: { requires: [], header: "", footer: "", blocks: [] }, files: [...projects.keys(), "blocks.json"] }), "application/json");
+      case "POST /upload/team-image": {
+        const file = await uploadedFile(req);
+        if (!file.type.startsWith("image/")) throw new HttpError(400, `${file.name} is not an image`);
+        received.teamImage = { name: file.name, data: new Uint8Array(await file.arrayBuffer()) };
+        return text("", "text/plain", 201);
+      }
+      case "POST /patch/upload": {
+        const file = await uploadedFile(req);
+        const data = new Uint8Array(await file.arrayBuffer());
+        try {
+          unzipSync(data);
+        } catch (err) {
+          throw new HttpError(400, `bad zip: ${(err as Error).message}`);
+        }
+        received.patches.push(data);
+        return text();
+      }
       case "GET /docs/":
         return text("<!doctype html><title>Fake docs</title>", "text/html");
       case "GET /docs/assets/Rulebook.pdf":
@@ -160,6 +203,38 @@ export async function startFakeCore(overrides: Partial<FakeCoreOptions> = {}): P
     }
     throw new HttpError(404, "not found");
   };
+
+  async function projectFile(req: IncomingMessage, action: string, name: string, text: (body?: string, type?: string, status?: number) => unknown) {
+    const method = { load: "GET", save: "POST", delete: "DELETE" }[action];
+    if (req.method !== method) throw new HttpError(405, "method not allowed");
+    if (action === "save") {
+      if (name === "blocks.json") throw new HttpError(400, "Cannot write to 'blocks.json'");
+      try {
+        projects.set(name, new TextDecoder("utf-8", { fatal: true }).decode(await readBody(req)));
+      } catch {
+        throw new HttpError(400, "Invalid UTF-8");
+      }
+      return text();
+    }
+    if (action === "delete" && name === "blocks.json") throw new HttpError(400, "Cannot write to 'blocks.json'");
+    const content = projects.get(name);
+    if (content === undefined) throw new HttpError(500, `${name}: No such file or directory`);
+    if (action === "delete") projects.delete(name);
+    return action === "load" ? text(JSON.stringify({ filename: name, content }), "application/json") : text();
+  }
+
+  /** The first file part of a multipart request. */
+  async function uploadedFile(req: IncomingMessage): Promise<File> {
+    const headers = new Headers();
+    for (const [k, v] of Object.entries(req.headers)) if (typeof v === "string") headers.set(k, v);
+    try {
+      const form = await new Response(new Uint8Array(await readBody(req)), { headers }).formData();
+      for (const value of form.values()) if (typeof value !== "string") return value;
+    } catch {
+      throw new HttpError(400, "invalid multipart body");
+    }
+    throw new HttpError(400, "no file in upload");
+  }
 
   async function upload(req: IncomingMessage) {
     if (faults.uploadDelayMs) await new Promise((r) => setTimeout(r, faults.uploadDelayMs));
@@ -240,6 +315,11 @@ export async function startFakeCore(overrides: Partial<FakeCoreOptions> = {}): P
     wsUrl: origin("ws", wsPort),
     statusUrl: origin("ws", statusPort),
     robot,
+    projects,
+    get teamImage() {
+      return received.teamImage;
+    },
+    patches: received.patches,
     async close() {
       await robot.close();
       for (const socket of [...topics.keys(), ...statusWss.clients]) socket.terminate();

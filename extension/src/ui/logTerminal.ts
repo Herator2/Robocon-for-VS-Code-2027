@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import { CLEAR_SCREEN } from "../run/logs";
+import { LOG_TERMINAL_NAME } from "./tracebackLinks";
 
 /** A terminal showing the robot's log. Output is kept so it can be replayed if the terminal is reopened. */
 export class LogTerminal {
@@ -18,7 +19,7 @@ export class LogTerminal {
   show(): void {
     if (!this.terminal || this.terminal.exitStatus) {
       this.terminal = vscode.window.createTerminal({
-        name: "Robocon Log",
+        name: LOG_TERMINAL_NAME,
         pty: {
           onDidWrite: this.writeEmitter.event,
           open: () => this.writeEmitter.fire(this.history),

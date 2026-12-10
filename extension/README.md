@@ -1,6 +1,9 @@
-# Robocon Dashboard
+# Robocon for VS Code
 
 VS Code extension for running and monitoring a Robocon robot (Shepherd v5) from the editor.
+
+> [!NOTE]
+> This is an unofficial, community-made tool. It is not affiliated with or endorsed by the RoboCon organisers or systemetric.
 
 ## Commands
 
@@ -15,11 +18,11 @@ VS Code extension for running and monitoring a Robocon robot (Shepherd v5) from 
 
 ## Install
 
-Download `robocon-dashboard-<version>.vsix` from the
-[releases page](https://github.com/Herator2/robocon-dashboard/releases), then run:
+Download `robocon-vscode-<version>.vsix` from the
+[releases page](https://github.com/Herator2/Robocon-for-VS-Code-2027/releases), then run:
 
 ```
-code --install-extension robocon-dashboard-<version>.vsix
+code --install-extension robocon-vscode-<version>.vsix
 ```
 
 or use Extensions → ⋯ → Install from VSIX….

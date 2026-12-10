@@ -18,14 +18,20 @@ export function endpointsFor(address: string): Endpoints {
   return { http: `http://${host}`, ws: `ws://${hostname}:5001`, status: `ws://${hostname}:10100` };
 }
 
+const fileForm = (name: string, data: Uint8Array, type: string) => {
+  const form = new FormData();
+  form.append("file", new Blob([new Uint8Array(data)], { type }), name);
+  return form;
+};
+
 /** The Shepherd v5 HTTP API. The only place that knows its paths. */
 export class ShepherdClient {
-  constructor(private readonly http: string) {}
+  constructor(readonly baseUrl: string) {}
 
   /** True if the robot's HTTP server answers. */
   async reachable(timeoutMs = 3000): Promise<boolean> {
     try {
-      const res = await fetch(new URL("/docs/", this.http), { signal: AbortSignal.timeout(timeoutMs) });
+      const res = await fetch(new URL("/docs/", this.baseUrl), { signal: AbortSignal.timeout(timeoutMs) });
       return res.ok;
     } catch {
       return false;
@@ -34,25 +40,52 @@ export class ShepherdClient {
 
   /** Replaces the robot's code with the zip's contents, which resets the robot to `ready`. */
   async upload(zip: Uint8Array): Promise<void> {
-    const form = new FormData();
-    form.append("file", new Blob([new Uint8Array(zip)], { type: "application/zip" }), "code.zip");
-    await this.send("/upload/file", form);
+    await this.send("/upload/file", fileForm("code.zip", zip, "application/zip"));
   }
 
-  start(zone: Zone, mode: Mode): Promise<void> {
-    return this.send("/control/start", JSON.stringify({ zone, mode }), { "content-type": "application/json" });
+  async start(zone: Zone, mode: Mode): Promise<void> {
+    await this.send("/control/start", JSON.stringify({ zone, mode }), { "content-type": "application/json" });
   }
 
-  stop(): Promise<void> {
-    return this.send("/control/stop");
+  async stop(): Promise<void> {
+    await this.send("/control/stop");
   }
 
-  reset(): Promise<void> {
-    return this.send("/control/reset");
+  async reset(): Promise<void> {
+    await this.send("/control/reset");
   }
 
-  private async send(path: string, body?: BodyInit, headers?: Record<string, string>): Promise<void> {
-    const res = await fetch(new URL(path, this.http), { method: "POST", body, headers });
+  /** The Python projects in the robot's project storage. Never `blocks.json` or Blockly's `.xml`. */
+  async listProjects(): Promise<string[]> {
+    const { files } = (await (await this.request("/files/list")).json()) as { files: string[] };
+    return files.filter((name) => name.endsWith(".py"));
+  }
+
+  async loadProject(name: string): Promise<string> {
+    const { content } = (await (await this.request(`/files/load/${encodeURIComponent(name)}`)).json()) as { content: string };
+    return content;
+  }
+
+  async saveProject(name: string, content: string): Promise<void> {
+    await this.request(`/files/save/${encodeURIComponent(name)}`, { method: "POST", body: content });
+  }
+
+  async uploadTeamImage(name: string, data: Uint8Array, type: string): Promise<void> {
+    await this.request("/upload/team-image", { method: "POST", body: fileForm(name, data, type) });
+  }
+
+  /** Uploads and starts a patch zip. */
+  async uploadPatch(zip: Uint8Array): Promise<void> {
+    await this.request("/patch/upload", { method: "POST", body: fileForm("patch.zip", zip, "application/zip") });
+  }
+
+  private send(path: string, body?: BodyInit, headers?: Record<string, string>): Promise<unknown> {
+    return this.request(path, { method: "POST", body, headers });
+  }
+
+  private async request(path: string, init?: RequestInit): Promise<Response> {
+    const res = await fetch(new URL(path, this.baseUrl), init);
     if (!res.ok) throw new Error(`${path} failed: ${res.status} ${(await res.text()).slice(0, 200)}`);
+    return res;
   }
 }

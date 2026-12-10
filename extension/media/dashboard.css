@@ -1,0 +1,62 @@
+/* Robocon dashboard. Shared parts are in base.css. */
+body { background: var(--vscode-editor-background); }
+.icon .rec { fill: var(--error); }
+code { font-family: var(--vscode-editor-font-family, monospace); font-size: 0.95em; }
+
+.dashboard { max-width: 1200px; margin: 0 auto; padding: 20px 24px 32px; display: flex; flex-direction: column; gap: 16px; }
+.top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.top h1 { margin: 0; font-size: 18px; font-weight: 600; flex: 1; min-width: 160px; }
+.chip.rec { color: var(--error); }
+
+.grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(260px, 2fr); gap: 16px; align-items: start; }
+.wide { grid-column: 1 / -1; }
+@media (max-width: 720px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+
+.panel { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; background: var(--vscode-sideBar-background, var(--surface)); }
+.panel-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 28px; }
+.panel-head h2 { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.panel-head > .icon { color: var(--muted); }
+.empty { color: var(--muted); font-size: 12.5px; }
+
+/* Camera */
+.live { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--muted); }
+.live[data-tone="ok"] { color: var(--ok); }
+.frame { aspect-ratio: 4 / 3; border-radius: 4px; background: var(--vscode-editor-background); border: 1px solid var(--line); display: grid; place-items: center; overflow: hidden; }
+.frame img { width: 100%; height: 100%; object-fit: contain; background: #000; }
+.frame .empty { max-width: 280px; text-align: center; padding: 16px; }
+#record[aria-pressed="true"] { color: var(--error); }
+
+/* Hardware */
+.hero { display: flex; align-items: baseline; gap: 8px; }
+.hero-value { font-size: 32px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.warning { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 4px; background: var(--vscode-inputValidation-warningBackground); border: 1px solid var(--vscode-inputValidation-warningBorder, var(--warn)); font-size: 12.5px; }
+.warning .icon { color: var(--warn); margin-top: 1px; }
+.ok-line { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.ok-line .icon { color: var(--ok); }
+.fields { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.fields th { text-align: left; font-weight: 400; color: var(--muted); padding: 5px 12px 5px 0; white-space: nowrap; vertical-align: top; }
+.fields td { padding: 5px 0; font-variant-numeric: tabular-nums; }
+.fields tr + tr > * { border-top: 1px solid var(--line); }
+
+/* Plots: series colours are the validated categorical palette, stepped per theme. Fixed order, never cycled. */
+.chart {
+  --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
+  --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef; --series-8: #eb6263;
+  position: relative; height: 240px; background: var(--vscode-sideBar-background, var(--surface));
+}
+body.vscode-light .chart, body.vscode-high-contrast-light .chart {
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+  --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647;
+}
+.chart canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+.tooltip { position: absolute; top: 8px; pointer-events: none; min-width: 120px; padding: 6px 8px; border-radius: 4px; background: var(--vscode-editorHoverWidget-background, var(--surface)); border: 1px solid var(--vscode-editorHoverWidget-border, var(--line)); box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3)); font-size: 12px; display: flex; flex-direction: column; gap: 3px; }
+.tooltip .sample { color: var(--muted); font-size: 11px; }
+.tip-row { display: flex; align-items: center; gap: 6px; }
+.tip-row b { font-variant-numeric: tabular-nums; }
+.tip-row span:last-child { color: var(--muted); }
+.key { display: inline-block; width: 14px; height: 2px; border-radius: 1px; flex-shrink: 0; }
+.series { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.series th { text-align: left; font-weight: 500; color: var(--muted); padding: 4px 12px 4px 0; border-bottom: 1px solid var(--line); }
+.series td { padding: 4px 12px 4px 0; font-variant-numeric: tabular-nums; }
+.series td:first-child { display: flex; align-items: center; gap: 8px; }
+.series th:not(:first-child), .series td:not(:first-child) { text-align: right; }
