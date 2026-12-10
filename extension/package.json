@@ -1,13 +1,24 @@
 {
   "name": "robocon-dashboard-extension",
   "displayName": "Robocon Dashboard",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "private": true,
   "publisher": "robocon-dashboard",
+  "description": "Run and monitor a Robocon robot (Shepherd v5) from VS Code.",
+  "icon": "icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Herator2/robocon-dashboard.git",
+    "directory": "extension"
+  },
   "engines": {
     "vscode": "^1.90.0"
   },
   "main": "./out/extension.js",
+  "scripts": {
+    "bundle": "node esbuild.mjs",
+    "package": "npm run bundle && vsce package --no-dependencies --skip-license --allow-missing-repository"
+  },
   "activationEvents": [
     "onStartupFinished"
   ],
@@ -177,6 +188,8 @@
   },
   "devDependencies": {
     "@types/ws": "^8.18.2",
+    "@vscode/vsce": "^3.0.0",
+    "esbuild": "^0.25.0",
     "robocon-fake-core": "*"
   }
 }
