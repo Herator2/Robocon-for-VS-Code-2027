@@ -48,6 +48,30 @@
       {
         "command": "robocon.showLog",
         "title": "Robocon: Show Log"
+      },
+      {
+        "command": "robocon.importProjects",
+        "title": "Robocon: Import Projects from Robot"
+      },
+      {
+        "command": "robocon.saveProjects",
+        "title": "Robocon: Save Projects to Robot"
+      },
+      {
+        "command": "robocon.openDocs",
+        "title": "Robocon: Open Robot Docs"
+      },
+      {
+        "command": "robocon.openRulebook",
+        "title": "Robocon: Open Rulebook"
+      },
+      {
+        "command": "robocon.uploadTeamImage",
+        "title": "Robocon: Upload Team Image"
+      },
+      {
+        "command": "robocon.uploadPatch",
+        "title": "Robocon: Upload Patch"
       }
     ],
     "configuration": {
@@ -65,7 +89,10 @@
         },
         "robocon.networkMode": {
           "type": "string",
-          "enum": ["switch", "dongle"],
+          "enum": [
+            "switch",
+            "dongle"
+          ],
           "default": "switch",
           "description": "switch: borrow your only Wi-Fi adapter and return it afterwards. dongle: keep a second adapter on the robot's network."
         },
@@ -85,7 +112,13 @@
           "description": "macOS: the network to return to, for when macOS will not say which one you are on."
         }
       }
-    }
+    },
+    "snippets": [
+      {
+        "language": "python",
+        "path": "./snippets/python.json"
+      }
+    ]
   },
   "dependencies": {
     "fflate": "^0.8.4",

@@ -118,7 +118,7 @@ Known OS risks:
    Tested end to end against the fake core.
 4. **M3 Networking:** dongle and switch modes, the three OS backends, return to the original network, Reattach.
 5. **M4 Debugging (done):** clickable tracebacks mapped to workspace files, the hardware/battery panel, the camera panel with snapshots and recording, live `@@plot` telemetry.
-6. **M5 Workflow:**
+6. **M5 Workflow (done):**
    - import from and optionally sync with the robot's project storage (Python only)
    - `#::sheep:` header snippets, hover help and validation
    - offline docs and rulebook
@@ -136,6 +136,11 @@ Known OS risks:
 - **Plots:** student code prints `@@plot <series> <number>` on its own line. The dashboard draws the last 1000 values per series and clears them when the robot clears its log.
 - **Hardware panel:** the `Key: value` lines of the HARDWARE REPORT (the real layout is unchecked until M6; the fake core's is the assumed one), with `Warnings` highlighted. The last report is kept after the log clears.
 - **Camera:** the `camera` topic's base64 frames. Snapshots go to `.robocon/snapshots/`. Recordings are numbered images in `.robocon/recordings/<time>/`, since an encoder would be a heavy dependency. The extension only connects to the camera while the dashboard is open.
+
+## M5 notes
+- **Projects:** `/files/list` never includes `main.py`, so import and save skip it. Only top-level `.py` files are touched, and both commands ask before overwriting. Syncing is manual (two commands), not automatic.
+- **Headers:** only the unbroken run of `#::sheep:` lines at the top of a file counts. A line the robot would ignore or misread gets a warning marker. Snippets are `sheep-name`, `sheep-12v`, `sheep-5v` and `sheep-servo`.
+- **Docs and rulebook** open in the browser from the robot (so they need the robot's network). **Team image** and **patch** are uploaded as multipart `file`; a patch asks for confirmation first.
 
 ## Non-goals
 - Blockly
