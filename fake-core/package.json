@@ -1,1 +1,12 @@
-{ "name": "robocon-fake-core", "version": "0.0.0", "private": true, "type": "commonjs" }
+{
+  "name": "robocon-fake-core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "commonjs",
+  "main": "out/index.js",
+  "types": "out/index.d.ts",
+  "bin": { "robocon-fake-core": "out/cli.js" },
+  "scripts": { "start": "node out/cli.js" },
+  "dependencies": { "fflate": "^0.8.4", "ws": "^8.23.2" },
+  "devDependencies": { "@types/ws": "^8.18.2" }
+}
