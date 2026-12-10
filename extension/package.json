@@ -34,6 +34,14 @@
         "title": "Robocon: Select Zone and Mode"
       },
       {
+        "command": "robocon.disconnect",
+        "title": "Robocon: Disconnect (return to your Wi-Fi)"
+      },
+      {
+        "command": "robocon.reattach",
+        "title": "Robocon: Reattach (rejoin the robot and show its log)"
+      },
+      {
         "command": "robocon.showLog",
         "title": "Robocon: Show Log"
       }
@@ -45,6 +53,32 @@
           "type": "string",
           "default": "robot.local",
           "description": "Robot hostname or IP."
+        },
+        "robocon.ssid": {
+          "type": "string",
+          "default": "",
+          "description": "The robot's Wi-Fi network name. Empty means the extension never changes your network."
+        },
+        "robocon.networkMode": {
+          "type": "string",
+          "enum": ["switch", "dongle"],
+          "default": "switch",
+          "description": "switch: borrow your only Wi-Fi adapter and return it afterwards. dongle: keep a second adapter on the robot's network."
+        },
+        "robocon.dongleInterface": {
+          "type": "string",
+          "default": "",
+          "description": "Interface name of the second Wi-Fi adapter (dongle mode)."
+        },
+        "robocon.returnAfterPush": {
+          "type": "boolean",
+          "default": false,
+          "description": "Switch mode: go back to your own network as soon as the code is running (push and go), instead of when you run Disconnect (push and watch)."
+        },
+        "robocon.homeNetwork": {
+          "type": "string",
+          "default": "",
+          "description": "macOS: the network to return to, for when macOS will not say which one you are on."
         }
       }
     }

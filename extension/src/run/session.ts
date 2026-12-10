@@ -89,6 +89,8 @@ export class RunSession extends EventEmitter<SessionEvents> {
 
   /** Upload `zip`, wait for the robot to be ready, and start it. */
   async start(zip: Uint8Array, zone: Zone, mode: Mode): Promise<void> {
+    // Right after joining the robot's network the sockets may still be reconnecting.
+    await this.waitFor(() => this.isConnected, "connect", 10_000);
     // The upload resets the robot to `ready`, announced after the upload began.
     const seen = this.stateMessages;
     await this.client.upload(zip);
@@ -108,7 +110,10 @@ export class RunSession extends EventEmitter<SessionEvents> {
 
   /** Resolve once the robot is in `target`, as announced by a state message after the first `after` messages. */
   waitForState(target: RunState, after = 0, timeoutMs = 10_000): Promise<void> {
-    const reached = () => this.state === target && this.stateMessages > after;
+    return this.waitFor(() => this.state === target && this.stateMessages > after, `reach "${target}" (is "${this.state}")`, timeoutMs);
+  }
+
+  private waitFor(reached: () => boolean, what: string, timeoutMs: number): Promise<void> {
     if (reached()) return Promise.resolve();
     return new Promise((resolve, reject) => {
       const done = (err?: Error) => {
@@ -118,7 +123,7 @@ export class RunSession extends EventEmitter<SessionEvents> {
         else resolve();
       };
       const check = () => reached() && done();
-      const timer = setTimeout(() => done(new Error(`Robot did not reach "${target}" (is "${this.state}")`)), timeoutMs);
+      const timer = setTimeout(() => done(new Error(`Robot did not ${what}`)), timeoutMs);
       this.on("change", check);
     });
   }
