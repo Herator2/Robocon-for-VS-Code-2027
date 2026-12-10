@@ -1,0 +1,63 @@
+name: Release
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "patch: v0.Y.X to v0.Y.(X+1). minor: v0.Y.X to v0.(Y+1).0"
+        type: choice
+        options: [patch, minor]
+        default: patch
+permissions:
+  contents: write
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - name: Next version
+        run: |
+          LAST=$(git tag --list 'v0.*.*' --sort=-v:refname | head -n1)
+          if [ -z "$LAST" ]; then
+            VERSION=0.0.1
+          else
+            IFS=. read -r _ Y X <<< "${LAST#v}"
+            if [ "${{ inputs.bump }}" = minor ]; then VERSION="0.$((Y + 1)).0"; else VERSION="0.$Y.$((X + 1))"; fi
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+      - name: Package VSIX
+        run: npm run package -w extension -- "$VERSION" --no-git-tag-version --out "../robocon-dashboard-$VERSION.vsix"
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VSIX="robocon-dashboard-$VERSION.vsix"
+          cat > notes.md <<EOF
+          VS Code extension for running and monitoring a Robocon robot (Shepherd v5).
+
+          ## Install
+
+          Download \`$VSIX\` below, then run:
+
+          \`\`\`
+          code --install-extension $VSIX
+          \`\`\`
+
+          or use Extensions → ⋯ → Install from VSIX….
+
+          ## Changes
+          EOF
+          sed -i 's/^          //' notes.md
+          gh release create "v$VERSION" "$VSIX" \
+            --target "$GITHUB_SHA" \
+            --title "v$VERSION" \
+            --notes-file notes.md \
+            --generate-notes
