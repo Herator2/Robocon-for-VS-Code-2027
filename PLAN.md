@@ -37,7 +37,7 @@ extension/            VS Code extension (TypeScript)
   src/shepherd/       HTTP client and WebSocket topic subscriptions (the only code that knows the API)
   src/network/        reachability check plus OS backends: nmcli (Linux), netsh (Windows), networksetup (macOS)
   src/run/            run session: zip → upload → wait for ready → start → stream → stop
-  src/ui/             status bar, log terminal, camera webview, hardware view
+  src/ui/             sidebar (the main way in), status bar, log terminal, dashboard webview
 fake-core/            fake Shepherd v5 server (Node) and stub `robocon` Python package
 test/contract/        API contract tests that run against any Shepherd URL (the fake, or a real brain)
 ```

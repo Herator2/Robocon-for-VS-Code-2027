@@ -32,6 +32,11 @@ export class RobotNetwork {
     return this.returnTo !== undefined;
   }
 
+  /** The network Disconnect will go back to, while switched. */
+  get returnNetwork(): string | undefined {
+    return this.returnTo;
+  }
+
   /** Do nothing if the robot already answers. Otherwise join its network and wait until it does. */
   async ensureReachable(): Promise<void> {
     if (await this.reachable()) return;

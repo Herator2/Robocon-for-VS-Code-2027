@@ -7,3 +7,4 @@ out/
 coverage/
 .env
 .DS_Store
+.dev/

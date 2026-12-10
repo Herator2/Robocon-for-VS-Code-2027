@@ -40,9 +40,12 @@ export function findTracebackRefs(line: string): TracebackRef[] {
   }));
 }
 
-/** The workspace file for a robot-relative path, or undefined if it would leave the workspace. */
-export function workspaceFile(root: string, file: string): string | undefined {
-  const resolved = path.resolve(root, file);
+/**
+ * The workspace file for a robot-relative path, or undefined if it would leave the workspace.
+ * `entry` is the file the last run started from, when it wasn't `main.py`: the robot ran it as `main.py`.
+ */
+export function workspaceFile(root: string, file: string, entry?: string): string | undefined {
+  const resolved = path.resolve(root, file === "main.py" && entry ? entry : file);
   return resolved.startsWith(path.resolve(root) + path.sep) ? resolved : undefined;
 }
 

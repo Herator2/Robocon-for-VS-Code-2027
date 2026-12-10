@@ -15,6 +15,9 @@ describe("tracebacks", () => {
     expect(ref).toMatchObject({ file: "lib/arm.py", line: 12 });
     expect(line.slice(ref!.startIndex, ref!.startIndex + ref!.length)).toBe('"/var/shepherd/usercode/current/lib/arm.py", line 12');
     expect(workspaceFile("/work", "lib/arm.py")).toBe("/work/lib/arm.py");
+    // Run This File uploads the file as main.py, so main.py in a traceback means that file.
+    expect(workspaceFile("/work", "main.py", "examples/plot.py")).toBe("/work/examples/plot.py");
+    expect(workspaceFile("/work", "lib/arm.py", "examples/plot.py")).toBe("/work/lib/arm.py");
   });
 
   it("ignores other paths and refuses to leave the workspace", () => {
