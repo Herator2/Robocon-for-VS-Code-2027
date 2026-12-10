@@ -66,6 +66,21 @@ describe("shepherd v5 contract", () => {
     await resetToReady();
   });
 
+  it("streams base64 camera frames", async () => {
+    const camera = await subscribe("camera");
+    await camera.waitFor((all) => all.length >= 2);
+    expect(Buffer.from(camera.messages[0]!, "base64").subarray(0, 2).toString("hex")).toBe("ffd8");
+  });
+
+  it("prints a parseable hardware report at the start of each run", async () => {
+    await upload({ "main.py": "print('@@plot speed 1.5')\n" });
+    const log = await subscribe("robot/log");
+    await post("/control/start", { zone: "red", mode: "dev" });
+    await log.waitFor((all) => all.join("").includes("@@plot speed 1.5"));
+    expect(log.messages.join("")).toMatch(/=== HARDWARE REPORT ===\nBattery: [\d.]+V\n/);
+    await resetToReady();
+  });
+
   it("rejects a zip without main.py and a bad start request", async () => {
     expect((await upload({ "other.py": "" })).status).toBe(400);
     expect((await post("/control/start", { zone: "purple", mode: "dev" })).status).toBeGreaterThanOrEqual(400);

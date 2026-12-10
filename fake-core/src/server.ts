@@ -35,6 +35,11 @@ export const DEFAULT_OPTIONS: FakeCoreOptions = {
 };
 
 const SERVICES = ["shepherd-app", "shepherd-run", "shepherd-ws", "shepherd-watch"];
+/** A 1x1 JPEG, sent as the fake camera's base64 frames. */
+const CAMERA_FRAME = Buffer.from(
+  "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=",
+);
+const CAMERA_FRAME_MS = 100;
 const STUB_DIR = path.join(__dirname, "..", "stub");
 
 class HttpError extends Error {
@@ -103,6 +108,12 @@ export async function startFakeCore(overrides: Partial<FakeCoreOptions> = {}): P
     socket.on("close", () => topics.delete(socket));
     socket.on("error", () => {});
     if (topic === "robot/log") socket.send(robot.currentLog());
+    if (topic === "camera") {
+      // Like the real camera service, only stream while someone is listening.
+      const timer = setInterval(() => socket.send(CAMERA_FRAME), CAMERA_FRAME_MS);
+      socket.on("close", () => clearInterval(timer));
+      socket.send(CAMERA_FRAME);
+    }
   });
   const publish = (topic: string, payload: Buffer | object) => {
     const data = Buffer.isBuffer(payload) ? payload : Buffer.from(JSON.stringify(payload));

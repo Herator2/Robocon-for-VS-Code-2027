@@ -42,6 +42,10 @@
         "title": "Robocon: Reattach (rejoin the robot and show its log)"
       },
       {
+        "command": "robocon.openDashboard",
+        "title": "Robocon: Open Dashboard (hardware, plots, camera)"
+      },
+      {
         "command": "robocon.showLog",
         "title": "Robocon: Show Log"
       }

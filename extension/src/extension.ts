@@ -1,12 +1,15 @@
 import * as vscode from "vscode";
 import { createBackend } from "./network/backend";
 import { RobotNetwork, type RobotNetworkConfig } from "./network/robotNetwork";
+import { CameraFeed } from "./run/camera";
 import { saveRunLog } from "./run/logs";
 import { RunSession } from "./run/session";
 import { zipWorkspace } from "./run/zip";
 import { endpointsFor, MODES, ZONES, type Mode, type Zone } from "./shepherd/client";
+import { DashboardPanel } from "./ui/dashboardPanel";
 import { LogTerminal } from "./ui/logTerminal";
 import { statusText } from "./ui/statusText";
+import { registerTracebackLinks } from "./ui/tracebackLinks";
 
 const DEFAULT_HOST = "robot.local";
 const config = () => vscode.workspace.getConfiguration("robocon");
@@ -17,7 +20,9 @@ export function activate(context: vscode.ExtensionContext): void {
   const terminal = new LogTerminal();
   const statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
   statusBar.command = "robocon.selectZoneMode";
+  const dashboard = new DashboardPanel(workspaceRoot);
   let session: RunSession | undefined;
+  let camera: CameraFeed | undefined;
 
   const refresh = () => {
     if (!session) return;
@@ -35,7 +40,9 @@ export function activate(context: vscode.ExtensionContext): void {
 
   const connect = () => {
     session?.dispose();
-    session = new RunSession(endpointsFor(config().get("host", DEFAULT_HOST)), {
+    const endpoints = endpointsFor(config().get("host", DEFAULT_HOST));
+    camera = new CameraFeed(`${endpoints.ws}/camera`);
+    session = new RunSession(endpoints, {
       saveLog(text, startedAt) {
         const root = workspaceRoot();
         if (root) saveRunLog(root, text, startedAt);
@@ -44,6 +51,8 @@ export function activate(context: vscode.ExtensionContext): void {
     session.on("change", refresh);
     session.on("log", (text) => terminal.write(text));
     session.connect();
+    // Rebind an open dashboard to the new robot.
+    if (dashboard.isOpen) dashboard.show(session, camera);
     refresh();
     statusBar.show();
   };
@@ -102,7 +111,15 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     statusBar,
-    { dispose: () => (clearInterval(ticker), session?.dispose(), terminal.dispose()) },
+    registerTracebackLinks(workspaceRoot),
+    {
+      dispose: () => {
+        clearInterval(ticker);
+        dashboard.dispose();
+        session?.dispose();
+        terminal.dispose();
+      },
+    },
     vscode.commands.registerCommand(
       "robocon.addRobot",
       guard(async () => {
@@ -153,6 +170,10 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("robocon.restart", guard(() => requireSession().restart())),
     vscode.commands.registerCommand("robocon.disconnect", guard(() => network.release())),
     vscode.commands.registerCommand("robocon.reattach", guard(() => network.ensureReachable())),
+    vscode.commands.registerCommand("robocon.openDashboard", () => {
+      requireSession();
+      dashboard.show(session!, camera!);
+    }),
     vscode.commands.registerCommand("robocon.showLog", () => terminal.show()),
   );
 
