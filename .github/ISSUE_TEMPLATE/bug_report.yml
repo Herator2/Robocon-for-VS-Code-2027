@@ -1,0 +1,14 @@
+name: Bug report
+description: Something isn't working
+labels: [bug, needs-triage]
+body:
+  - type: textarea
+    id: what
+    attributes: {label: What happened, description: Include expected vs actual behaviour}
+    validations: {required: true}
+  - type: textarea
+    id: repro
+    attributes: {label: Steps to reproduce}
+  - type: input
+    id: env
+    attributes: {label: "Environment", description: "OS, VS Code version, fake core or real brain (firmware)"}
