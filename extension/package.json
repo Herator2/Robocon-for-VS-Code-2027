@@ -1,0 +1,11 @@
+{
+  "name": "robocon-dashboard-extension",
+  "displayName": "Robocon Dashboard",
+  "version": "0.0.0",
+  "private": true,
+  "publisher": "robocon-dashboard",
+  "engines": { "vscode": "^1.90.0" },
+  "main": "./out/extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {}
+}
