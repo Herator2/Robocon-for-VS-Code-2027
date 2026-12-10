@@ -97,7 +97,7 @@
       }
     ],
     "viewsContainers": {
-      "secondarySidebar": [
+      "activitybar": [
         {
           "id": "robocon",
           "title": "Robocon",
