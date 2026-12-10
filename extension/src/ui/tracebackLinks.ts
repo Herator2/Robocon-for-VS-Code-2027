@@ -9,13 +9,13 @@ interface TracebackLink extends vscode.TerminalLink {
 }
 
 /** Make `File "/var/shepherd/usercode/current/x.py", line N` in the log terminal open the workspace's x.py at line N. */
-export function registerTracebackLinks(workspaceRoot: () => string | undefined): vscode.Disposable {
+export function registerTracebackLinks(workspaceRoot: () => string | undefined, runEntry: () => string | undefined): vscode.Disposable {
   return vscode.window.registerTerminalLinkProvider({
     provideTerminalLinks(context): TracebackLink[] {
       const root = workspaceRoot();
       if (!root || context.terminal.name !== LOG_TERMINAL_NAME) return [];
       return findTracebackRefs(context.line).flatMap((ref) => {
-        const file = workspaceFile(root, ref.file);
+        const file = workspaceFile(root, ref.file, runEntry());
         return file ? [{ startIndex: ref.startIndex, length: ref.length, tooltip: `Open ${ref.file}:${ref.line}`, path: file, line: ref.line }] : [];
       });
     },

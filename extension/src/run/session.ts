@@ -10,6 +10,9 @@ export const PLOT_HISTORY = 1000;
 /** The robot's comp-mode run limit. */
 export const COMP_LIMIT_MS = 180_000;
 
+// eslint-disable-next-line no-control-regex
+const ANSI_ESCAPE = /\x1b\[[0-9;?]*[A-Za-z]/g;
+
 export interface SessionOptions {
   /** Called once per run, after it ends, with the run's full log. */
   saveLog?(text: string, startedAt: Date): void;
@@ -92,6 +95,15 @@ export class RunSession extends EventEmitter<SessionEvents> {
     this.flushSave();
     for (const s of this.subscriptions) s.close();
     this.subscriptions.length = 0;
+  }
+
+  /** The last `count` non-blank lines of the current run's log, without terminal escape codes. */
+  recentLog(count: number): string[] {
+    return this.logText
+      .replace(ANSI_ESCAPE, "")
+      .split(/\r?\n/)
+      .filter((line) => line.trim())
+      .slice(-count);
   }
 
   reachable(): Promise<boolean> {

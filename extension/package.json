@@ -22,6 +22,11 @@
         "title": "Robocon: Run"
       },
       {
+        "command": "robocon.runFile",
+        "title": "Robocon: Run This File",
+        "icon": "$(play)"
+      },
+      {
         "command": "robocon.stop",
         "title": "Robocon: Stop"
       },
@@ -72,8 +77,54 @@
       {
         "command": "robocon.uploadPatch",
         "title": "Robocon: Upload Patch"
+      },
+      {
+        "command": "robocon.openSettings",
+        "title": "Robocon: Open Settings",
+        "icon": "$(settings-gear)"
       }
     ],
+    "viewsContainers": {
+      "secondarySidebar": [
+        {
+          "id": "robocon",
+          "title": "Robocon",
+          "icon": "media/robot.svg"
+        }
+      ]
+    },
+    "views": {
+      "robocon": [
+        {
+          "type": "webview",
+          "id": "robocon.sidebar",
+          "name": "Robocon",
+          "icon": "media/robot.svg"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "robocon.openSettings",
+          "when": "view == robocon.sidebar",
+          "group": "navigation"
+        }
+      ],
+      "editor/title/run": [
+        {
+          "command": "robocon.runFile",
+          "when": "resourceLangId == python && resourceScheme == file",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "robocon.runFile",
+          "when": "editorLangId == python"
+        }
+      ]
+    },
     "configuration": {
       "title": "Robocon",
       "properties": {

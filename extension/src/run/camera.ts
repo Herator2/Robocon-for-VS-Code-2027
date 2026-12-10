@@ -36,6 +36,11 @@ export class CameraFeed extends EventEmitter<{ frame: [Buffer] }> {
     return this.recording !== undefined;
   }
 
+  /** Frames saved so far by the current recording. */
+  get recordedFrames(): number {
+    return this.recording?.count ?? 0;
+  }
+
   /** Save the latest frame under `<workspace>/.robocon/snapshots/` and return its path. */
   snapshot(workspace: string): string {
     if (!this.last) throw new Error("No camera frame has arrived yet.");

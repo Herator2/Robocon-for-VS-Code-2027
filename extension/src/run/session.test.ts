@@ -45,6 +45,17 @@ describe("run session against the fake core", () => {
     expect(file).toContain(path.join(".robocon", "logs"));
     expect(logOf(file)).toContain("HARDWARE REPORT");
     expect(logOf(file)).toContain("hello from main");
+    expect(session.recentLog(20)).toContain("hello from main");
+  });
+
+  it("runs a chosen file instead of main.py", async () => {
+    await connect('print("hello from main")\n');
+    writeFileSync(path.join(workspace, "demo.py"), 'print("hello from demo")\n');
+    await session.start(zipWorkspace(workspace, "demo.py"), "red", "dev");
+    await session.waitForState("post_run");
+    const log = logOf(await saved);
+    expect(log).toContain("hello from demo");
+    expect(log).not.toContain("hello from main");
   });
 
   it("stops a running program, and restart returns to ready", async () => {
@@ -107,5 +118,20 @@ describe("zipWorkspace", () => {
     writeFileSync(path.join(dir, "lib/util.py"), "x");
     const names = Object.keys(unzipSync(zipWorkspace(dir))).sort();
     expect(names).toEqual(["lib/util.py", "main.py"]);
+  });
+
+  it("uploads another file as main.py, leaving the workspace's main.py out of it", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "robocon-zip-"));
+    expect(() => zipWorkspace(dir, "tests/arm_test.py")).toThrow(/No tests\/arm_test.py/);
+    writeFileSync(path.join(dir, "main.py"), "real main");
+    mkdirSync(path.join(dir, "tests"));
+    writeFileSync(path.join(dir, "tests/arm_test.py"), "arm test");
+    const files = unzipSync(zipWorkspace(dir, "tests/arm_test.py"));
+    expect(new TextDecoder().decode(files["main.py"])).toBe("arm test");
+    expect(new TextDecoder().decode(files["tests/arm_test.py"])).toBe("arm test");
+    // Works without a main.py at all.
+    const bare = mkdtempSync(path.join(tmpdir(), "robocon-zip-"));
+    writeFileSync(path.join(bare, "plot.py"), "plot");
+    expect(Object.keys(unzipSync(zipWorkspace(bare, "plot.py"))).sort()).toEqual(["main.py", "plot.py"]);
   });
 });
