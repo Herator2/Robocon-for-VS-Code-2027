@@ -1,6 +1,7 @@
 {
   "name": "robocon-vscode",
   "private": true,
+  "license": "MIT",
   "workspaces": ["extension", "fake-core", "test/contract"],
   "scripts": {
     "build": "tsc -b",

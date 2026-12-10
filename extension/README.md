@@ -2,6 +2,9 @@
 
 VS Code extension for running and monitoring a Robocon robot (Shepherd v5) from the editor.
 
+> [!NOTE]
+> This is an unofficial, community-made tool. It is not affiliated with or endorsed by the RoboCon organisers or systemetric.
+
 ## Commands
 
 - **Robocon: Add Robot** – register a robot.

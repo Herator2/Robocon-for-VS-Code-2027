@@ -3,6 +3,7 @@
   "displayName": "Robocon for VS Code",
   "version": "0.0.1",
   "private": true,
+  "license": "MIT",
   "publisher": "robocon-dashboard",
   "description": "Run and monitor a Robocon robot (Shepherd v5) from VS Code.",
   "icon": "icon.png",
@@ -17,7 +18,7 @@
   "main": "./out/extension.js",
   "scripts": {
     "bundle": "node esbuild.mjs",
-    "package": "npm run bundle && vsce package --no-dependencies --skip-license --allow-missing-repository"
+    "package": "npm run bundle && vsce package --no-dependencies --allow-missing-repository"
   },
   "activationEvents": [
     "onStartupFinished"
