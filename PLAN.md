@@ -25,7 +25,7 @@ watch the logs, with or without a second Wi-Fi adapter.
 | WS `:10100` status summary, plus `{service}/status` messages | Robot health |
 | `/files/{list,load,save,delete}` | Import from and sync with the robot's project storage, Python files only |
 | `/upload/team-image`, `/patch/upload` | Team image and patch commands |
-| `/docs/`, `/docs/assets/Rulebook.pdf` | Offline docs |
+| `/docs/`, `/docs/assets/Rulebook.pdf` | Offline copy of the docs, used when docs.robocon.uk isn't reachable |
 | `#::sheep:KEY:VAL` header lines in `main.py` | Editor support for `project_name`, `enable_12v`, `enable_5v`, `servoN_pos` |
 | HARDWARE REPORT printed at the start of each run | Hardware panel (battery, board version, motor driver, warnings) |
 
@@ -121,7 +121,7 @@ Known OS risks:
 6. **M5 Workflow (done):**
    - import from and optionally sync with the robot's project storage (Python only)
    - `#::sheep:` header snippets, hover help and validation
-   - offline docs and rulebook
+   - docs and rulebook (online, with the robot's copy as the fallback)
    - team image upload
    - patch upload, behind a confirmation dialog
 7. **M6 Hardware session:** run the contract tests on a real Gen 2 brain and check what couldn't be checked without one:
@@ -140,7 +140,7 @@ Known OS risks:
 ## M5 notes
 - **Projects:** `/files/list` never includes `main.py`, so import and save skip it. Only top-level `.py` files are touched, and both commands ask before overwriting. Syncing is manual (two commands), not automatic.
 - **Headers:** only the unbroken run of `#::sheep:` lines at the top of a file counts. A line the robot would ignore or misread gets a warning marker. Snippets are `sheep-name`, `sheep-12v`, `sheep-5v` and `sheep-servo`.
-- **Docs and rulebook** open in the browser from the robot (so they need the robot's network). **Team image** and **patch** are uploaded as multipart `file`; a patch asks for confirmation first.
+- **Docs and rulebook** open from docs.robocon.uk. When it isn't reachable (no internet, or this computer is on the robot's network), they open the robot's copy instead. **Team image** and **patch** are uploaded as multipart `file`; a patch asks for confirmation first.
 
 ## Non-goals
 - Blockly

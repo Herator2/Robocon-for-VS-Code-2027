@@ -76,7 +76,7 @@
       },
       {
         "command": "robocon.openDocs",
-        "title": "Robocon: Open Robot Docs"
+        "title": "Robocon: Open Docs"
       },
       {
         "command": "robocon.openRulebook",

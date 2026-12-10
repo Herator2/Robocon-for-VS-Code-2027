@@ -68,8 +68,6 @@ export interface SidebarModel {
   };
   log: string[];
   projects: { files: { name: string; note: string; mark: string; tone: Tone }[]; summary: string; empty: string };
-  /** Under Docs and Rulebook: where they open from. */
-  robotLinkNote: string;
 }
 
 const STEPS: RunState[] = ["init", "ready", "running", "post_run"];
@@ -157,7 +155,6 @@ export function sidebarModel(input: SidebarInput): SidebarModel {
       summary: projects ? `${onRobot} on robot` : "",
       empty: projects ? "No Python projects here or on the robot." : "Connect to the robot to compare projects.",
     },
-    robotLinkNote: connected ? "Opens from the robot" : away ? "Joins the robot to open" : "Needs the robot's network",
   };
 }
 

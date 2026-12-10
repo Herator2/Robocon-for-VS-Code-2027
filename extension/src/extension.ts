@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import * as vscode from "vscode";
+import { onlineDocsReachable, onlineDocsUrl, robotDocsPath, RULEBOOK, type DocsPage } from "./docs/docs";
 import { createBackend } from "./network/backend";
 import { RobotNetwork, type RobotNetworkConfig } from "./network/robotNetwork";
 import { CameraFeed } from "./run/camera";
@@ -208,10 +209,16 @@ export function activate(context: vscode.ExtensionContext): void {
   };
   const pickFile = async (title: string, filters: Record<string, string[]>) =>
     (await vscode.window.showOpenDialog({ title, canSelectMany: false, filters }))?.[0]?.fsPath;
-  const openOnRobot = (urlPath: string) =>
-    withRobot("connecting to the robot", async (active) => {
-      await vscode.env.openExternal(vscode.Uri.parse(new URL(urlPath, active.client.baseUrl).href));
+  /** Open a docs page online, or the robot's copy of it when the internet isn't reachable. */
+  const openDocsPage = async (page: DocsPage) => {
+    if (await onlineDocsReachable()) {
+      await vscode.env.openExternal(vscode.Uri.parse(onlineDocsUrl(page)));
+      return;
+    }
+    await withRobot("opening the robot's copy of the docs", async (active) => {
+      await vscode.env.openExternal(vscode.Uri.parse(new URL(robotDocsPath(page), active.client.baseUrl).href));
     });
+  };
 
   /** Ask for the robot's Wi-Fi. Leaving the SSID empty means the extension never touches the network. */
   const setUpWifi = async () => {
@@ -352,8 +359,8 @@ export function activate(context: vscode.ExtensionContext): void {
         void vscode.window.showInformationMessage(`Robocon: saved ${picked.join(", ")} to the robot.`);
       }),
     ),
-    vscode.commands.registerCommand("robocon.openDocs", guard(() => openOnRobot("/docs/"))),
-    vscode.commands.registerCommand("robocon.openRulebook", guard(() => openOnRobot("/docs/assets/Rulebook.pdf"))),
+    vscode.commands.registerCommand("robocon.openDocs", guard(() => openDocsPage(""))),
+    vscode.commands.registerCommand("robocon.openRulebook", guard(() => openDocsPage(RULEBOOK))),
     vscode.commands.registerCommand(
       "robocon.uploadTeamImage",
       guard(async () => {
