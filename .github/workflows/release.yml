@@ -34,12 +34,12 @@ jobs:
           fi
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
       - name: Package VSIX
-        run: npm run package -w extension -- "$VERSION" --no-git-tag-version --out "../robocon-dashboard-$VERSION.vsix"
+        run: npm run package -w extension -- "$VERSION" --no-git-tag-version --out "../robocon-vscode-$VERSION.vsix"
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          VSIX="robocon-dashboard-$VERSION.vsix"
+          VSIX="robocon-vscode-$VERSION.vsix"
           cat > notes.md <<EOF
           VS Code extension for running and monitoring a Robocon robot (Shepherd v5).
 

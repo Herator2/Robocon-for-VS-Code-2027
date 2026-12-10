@@ -1,4 +1,4 @@
-# Robocon Dashboard: plan
+# Robocon for VS Code: plan
 
 A VS Code extension that replaces the in-browser Sheep editor for RoboCon Gen 2
 BrainBoxes. Students edit in VS Code, push the code to the robot, run it and

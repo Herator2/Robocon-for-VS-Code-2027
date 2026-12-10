@@ -1,5 +1,5 @@
 {
-  "name": "robocon-dashboard",
+  "name": "robocon-vscode",
   "private": true,
   "workspaces": ["extension", "fake-core", "test/contract"],
   "scripts": {

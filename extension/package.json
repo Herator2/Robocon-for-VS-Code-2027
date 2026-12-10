@@ -1,6 +1,6 @@
 {
-  "name": "robocon-dashboard-extension",
-  "displayName": "Robocon Dashboard",
+  "name": "robocon-vscode",
+  "displayName": "Robocon for VS Code",
   "version": "0.0.1",
   "private": true,
   "publisher": "robocon-dashboard",
