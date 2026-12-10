@@ -45,7 +45,7 @@ export class RunSession extends EventEmitter<SessionEvents> {
   private connected = { state: false, log: false, status: false };
   private logText = "";
   private decoder = new TextDecoder();
-  private readonly client: ShepherdClient;
+  readonly client: ShepherdClient;
   private readonly subscriptions: { close(): void }[] = [];
   private pendingSave?: { startedAt: Date; timer: NodeJS.Timeout };
 

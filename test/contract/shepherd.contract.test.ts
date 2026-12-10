@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { Topic, post, states, upload, wsUrl } from "./robot";
+import { Topic, httpUrl, post, states, upload, wsUrl } from "./robot";
 
 const open: Topic[] = [];
 const subscribe = async (topic: string, port?: number) => {
@@ -22,6 +22,17 @@ describe("shepherd v5 contract", () => {
     for (const path of ["/docs/", "/docs/assets/Rulebook.pdf"]) {
       expect((await fetch(new URL(path, process.env.ROBOT_URL))).status).toBe(200);
     }
+  });
+
+  it("saves, lists, loads and deletes a project", async () => {
+    const name = "contract_test_project.py";
+    const body = "#::sheep:project_name:contract\nprint('é')\n";
+    expect((await fetch(httpUrl(`/files/save/${name}`), { method: "POST", body })).status).toBe(200);
+    const list = (await (await fetch(httpUrl("/files/list"))).json()) as { files: string[] };
+    expect(list.files).toContain(name);
+    expect(await (await fetch(httpUrl(`/files/load/${name}`))).json()).toEqual({ filename: name, content: body });
+    expect((await fetch(httpUrl(`/files/delete/${name}`), { method: "DELETE" })).status).toBe(200);
+    expect((await (await fetch(httpUrl("/files/list"))).json() as { files: string[] }).files).not.toContain(name);
   });
 
   it("walks upload → ready → start → running → post_run → reset → ready, streaming the log", async () => {

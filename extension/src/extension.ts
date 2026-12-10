@@ -1,12 +1,16 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import * as vscode from "vscode";
 import { createBackend } from "./network/backend";
 import { RobotNetwork, type RobotNetworkConfig } from "./network/robotNetwork";
 import { CameraFeed } from "./run/camera";
 import { saveRunLog } from "./run/logs";
+import { existsInWorkspace, importProjects, robotProjects, saveProjects, workspaceProjects } from "./projects/sync";
 import { RunSession } from "./run/session";
 import { zipWorkspace } from "./run/zip";
 import { endpointsFor, MODES, ZONES, type Mode, type Zone } from "./shepherd/client";
 import { DashboardPanel } from "./ui/dashboardPanel";
+import { registerSheepHeaderSupport } from "./ui/sheepHeaderSupport";
 import { LogTerminal } from "./ui/logTerminal";
 import { statusText } from "./ui/statusText";
 import { registerTracebackLinks } from "./ui/tracebackLinks";
@@ -73,6 +77,11 @@ export function activate(context: vscode.ExtensionContext): void {
     networkConfig,
   );
 
+  const requireRoot = () => {
+    const root = workspaceRoot();
+    if (!root) throw new Error("Open the robot code folder first.");
+    return root;
+  };
   const requireSession = () => session ?? (connect(), session!);
   const guard = (fn: () => Promise<void>) => async () => {
     try {
@@ -81,6 +90,27 @@ export function activate(context: vscode.ExtensionContext): void {
       void vscode.window.showErrorMessage(`Robocon: ${(err as Error).message}`);
     }
   };
+
+  /** Reach the robot (joining its Wi-Fi if needed), then run `fn` against its API. */
+  const withRobot = async <T>(title: string, fn: (session: RunSession) => Promise<T>): Promise<T> => {
+    const active = requireSession();
+    return vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Robocon: ${title}` }, async () => {
+      await network.ensureReachable();
+      return fn(active);
+    });
+  };
+  const confirm = async (message: string, action: string) => (await vscode.window.showWarningMessage(message, { modal: true }, action)) === action;
+  const pickNames = async (title: string, names: string[]) => {
+    if (!names.length) throw new Error(`${title}: nothing to choose from.`);
+    const picked = await vscode.window.showQuickPick(names, { title, canPickMany: true });
+    return picked?.length ? picked : undefined;
+  };
+  const pickFile = async (title: string, filters: Record<string, string[]>) =>
+    (await vscode.window.showOpenDialog({ title, canSelectMany: false, filters }))?.[0]?.fsPath;
+  const openOnRobot = (urlPath: string) =>
+    withRobot("connecting to the robot", async (active) => {
+      await vscode.env.openExternal(vscode.Uri.parse(new URL(urlPath, active.client.baseUrl).href));
+    });
 
   /** Ask for the robot's Wi-Fi. Leaving the SSID empty means the extension never touches the network. */
   const setUpWifi = async () => {
@@ -112,6 +142,7 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     statusBar,
     registerTracebackLinks(workspaceRoot),
+    registerSheepHeaderSupport(),
     {
       dispose: () => {
         clearInterval(ticker);
@@ -153,8 +184,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand(
       "robocon.run",
       guard(async () => {
-        const root = workspaceRoot();
-        if (!root) throw new Error("Open the robot code folder first.");
+        const root = requireRoot();
         const active = requireSession();
         await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Robocon: connecting to the robot" }, () =>
           network.ensureReachable(),
@@ -174,6 +204,54 @@ export function activate(context: vscode.ExtensionContext): void {
       requireSession();
       dashboard.show(session!, camera!);
     }),
+    vscode.commands.registerCommand(
+      "robocon.importProjects",
+      guard(async () => {
+        const root = requireRoot();
+        const names = await withRobot("reading the robot's projects", (active) => robotProjects(active.client));
+        const picked = await pickNames("Import projects from the robot", names);
+        if (!picked) return;
+        const clashes = picked.filter((name) => existsInWorkspace(root, name));
+        if (clashes.length && !(await confirm(`Overwrite ${clashes.join(", ")} in this folder with the robot's copy?`, "Overwrite"))) return;
+        await withRobot("importing", (active) => importProjects(active.client, root, picked));
+        void vscode.window.showInformationMessage(`Robocon: imported ${picked.join(", ")}.`);
+      }),
+    ),
+    vscode.commands.registerCommand(
+      "robocon.saveProjects",
+      guard(async () => {
+        const root = requireRoot();
+        const picked = await pickNames("Save projects to the robot", workspaceProjects(root));
+        if (!picked) return;
+        const onRobot = await withRobot("reading the robot's projects", (active) => robotProjects(active.client));
+        const clashes = picked.filter((name) => onRobot.includes(name));
+        if (clashes.length && !(await confirm(`Overwrite ${clashes.join(", ")} on the robot with the copy in this folder?`, "Overwrite"))) return;
+        await withRobot("saving", (active) => saveProjects(active.client, root, picked));
+        void vscode.window.showInformationMessage(`Robocon: saved ${picked.join(", ")} to the robot.`);
+      }),
+    ),
+    vscode.commands.registerCommand("robocon.openDocs", guard(() => openOnRobot("/docs/"))),
+    vscode.commands.registerCommand("robocon.openRulebook", guard(() => openOnRobot("/docs/assets/Rulebook.pdf"))),
+    vscode.commands.registerCommand(
+      "robocon.uploadTeamImage",
+      guard(async () => {
+        const file = await pickFile("Team image (JPEG, 640x480 recommended)", { Images: ["jpg", "jpeg", "png"] });
+        if (!file) return;
+        const type = path.extname(file).toLowerCase() === ".png" ? "image/png" : "image/jpeg";
+        await withRobot("uploading the team image", (active) => active.client.uploadTeamImage(path.basename(file), readFileSync(file), type));
+        void vscode.window.showInformationMessage("Robocon: team image uploaded.");
+      }),
+    ),
+    vscode.commands.registerCommand(
+      "robocon.uploadPatch",
+      guard(async () => {
+        const file = await pickFile("Patch zip", { "Patch zip": ["zip"] });
+        if (!file) return;
+        if (!(await confirm(`Apply ${path.basename(file)} to the robot? A patch runs on the robot and changes its software.`, "Apply patch"))) return;
+        await withRobot("uploading the patch", (active) => active.client.uploadPatch(readFileSync(file)));
+        void vscode.window.showInformationMessage("Robocon: patch uploaded.");
+      }),
+    ),
     vscode.commands.registerCommand("robocon.showLog", () => terminal.show()),
   );
 
