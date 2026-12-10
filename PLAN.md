@@ -1,0 +1,138 @@
+# Robocon Dashboard: plan
+
+A VS Code extension that replaces the in-browser Sheep editor for RoboCon Gen 2
+BrainBoxes. Students edit in VS Code, push the code to the robot, run it and
+watch the logs, with or without a second Wi-Fi adapter.
+
+## Constraints
+- **Nothing changes on the Pi.** The extension is only a client of what Shepherd
+  v5 already exposes (github.com/systemetric/shepherd, master).
+- **The Shepherd v5 API is the only target.** The older v4 (Python) API is not
+  supported.
+- **No Blockly.** `blocks.json` is never read, written or deleted, and Blockly
+  projects are left out of listings and imports.
+- **It must be fully testable without a BrainBox**, using the fake core below.
+- **Platforms:** Ubuntu is the main one; macOS and Windows are supported.
+
+## What the extension builds on (Shepherd v5, checked against its source)
+| Surface | Use |
+|---|---|
+| `POST /upload/file` (multipart zip, `main.py` at the root) | Push code. Always send a zip, which replaces the robot's code folder. |
+| `POST /control/start` JSON `{zone: red\|yellow\|green\|blue, mode: dev\|comp}`; `POST /control/stop`; `POST /control/reset` | Run, Stop and Restart |
+| WS `:5001/user/state` → `{"state": init\|ready\|running\|post_run\|patch}` | Run state. The docs wrongly name this `robot/status`. |
+| WS `:5001/robot/log` (replays the current run's log on connect, clears with `\x1b[2J`) | Log terminal, saved logs, reattaching after a disconnect |
+| WS `:5001/camera` (base64 frames) | Camera panel |
+| WS `:10100` status summary, plus `{service}/status` messages | Robot health |
+| `/files/{list,load,save,delete}` | Import from and sync with the robot's project storage, Python files only |
+| `/upload/team-image`, `/patch/upload` | Team image and patch commands |
+| `/docs/`, `/docs/assets/Rulebook.pdf` | Offline docs |
+| `#::sheep:KEY:VAL` header lines in `main.py` | Editor support for `project_name`, `enable_12v`, `enable_5v`, `servoN_pos` |
+| HARDWARE REPORT printed at the start of each run | Hardware panel (battery, board version, motor driver, warnings) |
+
+v5 has no CORS, which is fine because the extension makes all its requests from Node.
+
+## Repository layout
+```
+extension/            VS Code extension (TypeScript)
+  src/shepherd/       HTTP client and WebSocket topic subscriptions (the only code that knows the API)
+  src/network/        reachability check plus OS backends: nmcli (Linux), netsh (Windows), networksetup (macOS)
+  src/run/            run session: zip → upload → wait for ready → start → stream → stop
+  src/ui/             status bar, log terminal, camera webview, hardware view
+fake-core/            fake Shepherd v5 server (Node) and stub `robocon` Python package
+test/contract/        API contract tests that run against any Shepherd URL (the fake, or a real brain)
+```
+Runtime dependencies stay minimal: `ws` for WebSockets and `fflate` for zips.
+HTTP uses Node's built-in `fetch` and `FormData`.
+
+## Networking
+The extension never touches the network if `robot.local` is already reachable.
+Otherwise it uses one of two modes, set per robot:
+
+- **Dongle (optional):** join the robot's network on a named second adapter and
+  stay connected. On Linux, also set `ipv4.never-default` so internet traffic
+  stays on the main Wi-Fi.
+- **Switch (default):** remember the current network, join the robot's network,
+  wait until `robot.local` resolves and the API answers, upload and start, then
+  return to the original network. The return happens either immediately ("push
+  and go") or when the user clicks Disconnect ("push and watch"). Because v5
+  replays the current run's log, "Reattach" after returning still shows the
+  whole run.
+
+Each robot is set up with an "Add Robot" command: SSID (`RoboConYYYY-XXXX`), a
+password kept in VS Code's secret storage, the mode, and the dongle interface if
+there is one.
+
+Known OS risks:
+- **macOS:** newer versions make reading the current SSID unreliable, so fall back
+  to a saved "home network" setting.
+- **macOS:** most USB Wi-Fi dongles have no driver, so Mac users will usually
+  need switch mode.
+- **Windows:** a profile has to be created from generated XML before connecting.
+
+## Testing without a board
+1. **Unit tests:**
+   - the API client, against recorded payloads
+   - zip building
+   - log parsing (hardware report, tracebacks, `@@plot` telemetry)
+   - `#::sheep:` header parsing
+   - the network backends: commands are built and real `nmcli`, `netsh` and
+     `networksetup` output parsed from fixtures, through an injected command
+     runner
+2. **The fake core** is a Node implementation of the v5 HTTP and WebSocket API:
+   - HTTP on 127.0.0.1:8080, WebSockets on 5001 and 10100.
+   - It follows the real run states: upload or reset → `ready` → start →
+     `running` → `post_run` → `ready`.
+   - It runs the uploaded `main.py` with local `python3`, using a stub
+     `robocon` package whose calls are no-ops that get logged. Prints and
+     exceptions are therefore real, and traceback paths are rewritten to
+     `/var/shepherd/usercode/current/`.
+   - It prints a fake HARDWARE REPORT and enforces the comp-mode timeout, which
+     can be shortened for tests.
+   - Fault injection through `/__fake/*`: low battery, a service going offline,
+     a dropped WebSocket, HTTP 500s, slow uploads, a physical start-button
+     press.
+3. **Contract tests** run against the fake core in CI. Pointed at
+   `ROBOT_URL=http://robot.local`, they run against a real brain once boards
+   are available.
+4. **Extension end-to-end tests** use `@vscode/test-electron` against the fake
+   core: Add Robot → Run → logs appear → Stop.
+5. **Manual Wi-Fi test without a board:** make a hotspot named
+   `RoboCon2027-TEST` on a spare dongle or a phone. Run the fake core behind it
+   and publish `robot.local` with `avahi-publish`. Then test both modes for
+   real.
+6. **Optional, later:** a Docker conformance target running the real Shepherd v5
+   (`shepherd-app`, `shepherd-ws`, `shepherd-run`, plus hopper and mosquitto).
+   GPIO is skipped and a stub usercode script is used. The same contract tests
+   run against it, which keeps the fake core honest.
+
+## Milestones
+1. **M0 Scaffold:** npm workspaces, TypeScript, lint, and CI for unit and contract tests.
+2. **M1 Fake core:** server, run states, the stub `robocon` package, fault injection, and passing contract tests.
+3. **M2 Core loop:**
+   - Add Robot and the reachability check
+   - Run, Stop and Restart
+   - a zone and mode picker
+   - a log terminal that saves each run's log to `.robocon/logs/`
+   - a status bar showing run state, the comp countdown and health
+
+   Tested end to end against the fake core.
+4. **M3 Networking:** dongle and switch modes, the three OS backends, return to the original network, Reattach.
+5. **M4 Debugging:** clickable tracebacks mapped to workspace files, the hardware/battery panel, the camera panel with snapshots and recording, live `@@plot` telemetry.
+6. **M5 Workflow:**
+   - import from and optionally sync with the robot's project storage (Python only)
+   - `#::sheep:` header snippets, hover help and validation
+   - offline docs and rulebook
+   - team image upload
+   - patch upload, behind a confirmation dialog
+7. **M6 Hardware session:** run the contract tests on a real Gen 2 brain and check what couldn't be checked without one:
+   - whether the robot's DHCP pushes a default route
+   - how long mDNS takes to resolve
+   - how log replay behaves
+   - the timing of `user/state` changes
+   - macOS dongle drivers
+
+## Non-goals
+- Blockly
+- Shepherd v4
+- SSH, or any change on the brain
+- running several robots at once from one window
