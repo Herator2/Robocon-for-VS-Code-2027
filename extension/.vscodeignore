@@ -1,5 +1,7 @@
 **
 !out/extension.js
+!out/cli.js
+!stub/**
 !media/**
 !snippets/**
 !typings/**

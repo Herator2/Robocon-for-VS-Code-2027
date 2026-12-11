@@ -130,7 +130,7 @@ Known OS risks:
    - how log replay behaves
    - the timing of `user/state` changes
    - macOS dongle drivers
-8. **M8 Agent CLI (planned):** a `robocon` CLI so coding agents can run, measure and compare robot code on their own. See below.
+8. **M8 Agent CLI (done):** a `robocon` CLI so coding agents can run, measure and compare robot code on their own. See below.
 
 ## M4 formats
 - **Tracebacks:** `File "/var/shepherd/usercode/current/x.py", line N` in the log terminal opens the workspace's `x.py` at line N. Paths that would leave the workspace are ignored.
@@ -150,7 +150,7 @@ Known OS risks:
 - **Headers:** only the unbroken run of `#::sheep:` lines at the top of a file counts. A line the robot would ignore or misread gets a warning marker. Snippets are `sheep-name`, `sheep-12v`, `sheep-5v` and `sheep-servo`.
 - **Docs and rulebook** always open from docs.robocon.uk, except while the robot's Wi-Fi is this computer's only network (switch mode has borrowed the adapter, or the current Wi-Fi is the robot's): then they open the robot's copy. A dongle keeps the main Wi-Fi, so it doesn't count. **Team image** and **patch** are uploaded as multipart `file`; a patch asks for confirmation first.
 
-## M8 Command line for agents (planned)
+## M8 Command line for agents (done)
 Goal: any coding agent (Claude Code, Gemini CLI, Codex, in T3 or a plain terminal) can run robot code, read the result, and compare a change against a baseline without VS Code, so several agents can compete on performance optimisations of the same code and the best one is kept. Everything goes through a `robocon` CLI with JSON output, because every agent can use a shell; an MCP server is not needed.
 
 ### What blocks this today
@@ -188,6 +188,15 @@ Goal: any coding agent (Claude Code, Gemini CLI, Codex, in T3 or a plain termina
    - `AGENTS.md` describing the loop (run, take a baseline, change, `compare`, report the trace diff and timings, never commit a change that alters the trace unless asked), with `CLAUDE.md` importing it and `GEMINI.md` doing the same (Gemini CLI reads `GEMINI.md` by default).
    - A sample `.robocon/scenarios/default.json`.
 7. **This repo.** An `AGENTS.md` at the root pointing at `npm run check`, for agents working on the extension itself.
+
+### As built
+- **Where:** `extension/src/cli.ts` (bundled as `out/cli.js`, with the fake library copied to `stub/` beside `out/`), `extension/src/agent/` (`run`, `compare`, `lock`, `setup`), and the fake library's `_robocon_sim.py` plus a `sitecustomize.py` that loads it.
+- **Trace:** holds the calls that drive the robot (motors, servos, pins, power, LED, camera setup), not reads. Reads are only counted, so caching a sensor reading doesn't count as a behaviour change. `compare` compares the calls and their arguments in order, not their times. Each write moves the virtual clock on by 1 ms; reads only do in a busy loop (every 100 reads in a row with no sleep or write move it 0.1 s), so caching a reading leaves the trace alone.
+- **Timeouts on the virtual clock:** `--timeout` also limits virtual time, so a `while True` loop in dev mode ends after 30 virtual seconds instead of spinning for 30 real ones, and is reported as `timeout`. In comp mode the default is 200 s, so the 180 s comp limit ends the run (`ok`) first.
+- **Lock:** a file in the OS temp folder named after the robot's address, not `.robocon/robot.lock`, because each worktree has its own `.robocon`. A lock left by a process that died is taken over, under a second short-lived lock so two waiters can't both take it; a process only ever removes its own lock (by a random token). Interrupting a run that is still queued doesn't stop the robot.
+- **Stopping an instrumented run:** the fake sends SIGTERM, then SIGKILL after a second, so a timed-out run still writes its stats and profile. v5 only announces state changes, so the CLI can't tell whether a person is running code on the robot; the lock only keeps agents from running over each other, and an upload resets the robot.
+- **Ports:** `endpointsFor(address, {ws, status})`; `--ws-port`/`--status-port` reach a fake core started with `FAKE_CORE_WS_PORT`/`FAKE_CORE_STATUS_PORT`.
+- **Setup:** "Robocon: Set Up for AI Agents" writes `.robocon/bin/robocon` and `robocon.cmd` (git-ignored by `.robocon/bin/.gitignore`), a marked section in `AGENTS.md` (its other content is kept), `@AGENTS.md` in `CLAUDE.md` and `GEMINI.md`, and a sample scenario. On activation, an existing shim is rewritten if the extension has moved.
 
 ### Testing
 - CLI unit tests against the in-process fake: outcomes, exit codes, JSON shape, a traceback mapped to the workspace.

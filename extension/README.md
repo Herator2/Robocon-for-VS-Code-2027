@@ -12,6 +12,17 @@ VS Code extension for running and monitoring a Robocon robot (Shepherd v5) from 
 - **Robocon: Select Zone and Mode** – choose the arena zone and mode.
 - **Robocon: Show Log** – open the run log terminal and saved logs.
 - **Robocon: Turn On / Turn Off Code Completion for robocon** – completions, hover docs and type checking for the `robocon` library.
+- **Robocon: Set Up for AI Agents** – lets coding agents (Claude Code, Gemini CLI, Codex) run and measure your code; see below.
+
+## Coding agents
+
+**Robocon: Set Up for AI Agents** writes `.robocon/bin/robocon`, a command that runs your code on a fake robot on this computer using VS Code's own Node, so nothing else needs installing (Python 3 is needed for the fake robot). It also writes an `AGENTS.md` explaining it, imported by `CLAUDE.md` and `GEMINI.md`.
+
+- `robocon run --json` runs `main.py` and prints the outcome, any traceback, `@@plot` values and timings.
+- `robocon compare --base HEAD --json` runs the committed code and your changes with the same sensor readings, and reports whether what the robot does changed and whether it got faster.
+- `--target robot.local` uses the real robot instead, when it is reachable. Agents take turns on it.
+
+On the fake robot, `time.sleep` takes no real time, so a 3-minute comp run takes about a second, and sensors follow `.robocon/scenarios/default.json`.
 
 ## Writing robot code
 

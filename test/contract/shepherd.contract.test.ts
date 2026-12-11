@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { Topic, httpUrl, post, states, upload, wsUrl } from "./robot";
+import { STATUS_PORT, Topic, httpUrl, post, states, upload, wsUrl } from "./robot";
 
 const open: Topic[] = [];
 const subscribe = async (topic: string, port?: number) => {
@@ -98,7 +98,7 @@ describe("shepherd v5 contract", () => {
   });
 
   it("sends the service status summary on connect", async () => {
-    const status = await subscribe("", 10100);
+    const status = await subscribe("", STATUS_PORT);
     await status.waitFor((all) => all.length > 0);
     const summary = JSON.parse(status.messages[0]!) as { statuses: { service: string; status: string }[] };
     expect(summary.statuses.every((s) => s.service && ["online", "offline"].includes(s.status))).toBe(true);

@@ -7,6 +7,9 @@ import { LogParser, type HardwareReport } from "./logParse";
 /** Samples kept per plotted series. */
 export const PLOT_HISTORY = 1000;
 
+/** How long `start` waits for the log to clear after an upload. */
+const LOG_CLEAR_WAIT_MS = 2000;
+
 /** The robot's comp-mode run limit. */
 export const COMP_LIMIT_MS = 180_000;
 
@@ -45,6 +48,8 @@ export class RunSession extends EventEmitter<SessionEvents> {
   private runStartedAt?: Date;
   /** The robot only announces state changes, not its current state, so this counts the messages seen. */
   private stateMessages = 0;
+  /** Clear-screens seen on the log: the robot sends one when it returns to `ready`. */
+  private logClears = 0;
   private connected = { state: false, log: false, status: false };
   private logText = "";
   private decoder = new TextDecoder();
@@ -116,8 +121,12 @@ export class RunSession extends EventEmitter<SessionEvents> {
     await this.waitFor(() => this.isConnected, "connect", 10_000);
     // The upload resets the robot to `ready`, announced after the upload began.
     const seen = this.stateMessages;
+    const clears = this.logClears;
     await this.client.upload(zip);
     await this.waitForState("ready", seen);
+    // State and log are separate sockets. Starting before the log's clear arrives would let that clear,
+    // landing mid-run, cut the new run's log short. If it doesn't come soon, go on anyway.
+    await this.waitFor(() => this.logClears > clears, "clear its log", LOG_CLEAR_WAIT_MS).catch(() => {});
     this.run = { zone, mode, startedAt: new Date() };
     await this.client.start(zone, mode);
   }
@@ -182,10 +191,16 @@ export class RunSession extends EventEmitter<SessionEvents> {
   private onLog(data: Buffer): void {
     const text = this.decoder.decode(data, { stream: true });
     const clear = text.lastIndexOf(CLEAR_SCREEN);
-    if (clear >= 0) this.flushSave();
+    if (clear >= 0) {
+      this.logClears++;
+      this.flushSave();
+    }
     this.logText = (clear < 0 ? this.logText : "") + text.slice(clear < 0 ? 0 : clear + CLEAR_SCREEN.length);
     this.emit("log", text);
-    if (clear >= 0) this.plots.clear();
+    if (clear >= 0) {
+      this.plots.clear();
+      this.emit("change");
+    }
     const { hardware, samples } = this.parser.push(text);
     for (const { series, value } of samples) {
       const values = this.plots.get(series) ?? [];

@@ -1,10 +1,13 @@
-"""A fake camera that never sees a marker."""
+"""A fake camera: it sees the markers the run's scenario lists, or none."""
 import abc
 import logging
 import time
 from collections import namedtuple
 from datetime import datetime
 from typing import Any, NamedTuple
+
+import _robocon_sim as _sim
+from robocon.game import MARKER
 
 Coords = namedtuple("Coords", ("x", "y", "z"))
 
@@ -24,6 +27,41 @@ class Capture(NamedTuple):
 class Detections(list):
     def __str__(self):
         return "[" + "\n".join(str(m) for m in self) + "]"
+
+
+def _coords(value):
+    """A scenario angle: a number is the left/right angle (y), a list is [x, y, z]."""
+    if isinstance(value, (int, float)):
+        return Coords(0.0, float(value), 0.0)
+    return Coords(*(float(v) for v in value))
+
+
+class _Detection:
+    tag_family = "tag36h11"
+    hamming = 0
+    decision_margin = 100.0
+    homography = center = corners = pose_R = pose_T = None
+    pose_err = 0.0
+
+    def __init__(self, tag_id, dist, bearing, rotation):
+        self.tag_id = tag_id
+        self.dist = dist
+        self.bearing = bearing
+        self.rotation = rotation
+
+
+class _Marker:
+    """A marker from the scenario: {"id": 0, "dist": 1.2, "bearing": 10, "rotation": [0, 0, 0]}."""
+
+    def __init__(self, spec):
+        self.info = MARKER.by_id(int(spec["id"]))
+        self.dist = float(spec.get("dist", 1.0))
+        self.bearing = _coords(spec.get("bearing", 0))
+        self.rotation = _coords(spec.get("rotation", [0, 0, 0]))
+        self.detection = _Detection(self.info.id, self.dist, self.bearing, self.rotation)
+
+    def __str__(self):
+        return f"<Marker {self.info.id}: {self.dist:.2f} m, bearing {self.bearing.y:.1f}°>"
 
 
 class PhyCamera(abc.ABC):
@@ -57,7 +95,7 @@ class _FakeCamera(PhyCamera):
         if new_res not in self.focal_lengths:
             raise KeyError(new_res)
         self._res = tuple(new_res)
-        print(f"[robocon] camera res = {self._res!r}", flush=True)
+        _sim.write(f"camera res = {self._res!r}", "camera.res", list(self._res))
 
     def capture(self):
         return Capture(grey_frame=None, colour_frame=None, colour_type="RGB888", time=datetime.now())
@@ -90,14 +128,15 @@ class Camera:
         if not isinstance(self.phy, PhyCamera):
             raise ValueError("phy must inherit from vision.PhyCamera")
         self.res = self.phy.res
-        print("[robocon] Camera()", flush=True)
+        _sim.write("Camera()", "Camera")
         type(self)._initialised = True
 
     def capture(self):
-        """Takes as long as a real capture, and sees nothing."""
+        """Takes as long as a real capture, and sees what the scenario lists at this moment."""
         time.sleep(0.1)
-        print("[robocon] capture() -> []", flush=True)
-        return Detections()
+        markers = Detections(_Marker(spec) for spec in _sim.sensor("markers", None, None, []))
+        print(f"[robocon] capture() -> {[m.info.id for m in markers]}", flush=True)
+        return _sim.read(markers)
 
 
 __all__ = ("Camera", "NoCameraPresent", "RoboConUSBCamera", "PhyCamera")

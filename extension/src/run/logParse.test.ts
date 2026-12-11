@@ -4,7 +4,7 @@ import path from "node:path";
 import { startFakeCore, type FakeCore } from "robocon-fake-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CameraFeed } from "./camera";
-import { findTracebackRefs, LogParser, parsePlotLine, workspaceFile } from "./logParse";
+import { findTracebackRefs, lastTraceback, LogParser, parsePlotLine, workspaceFile } from "./logParse";
 import { RunSession } from "./session";
 import { zipWorkspace } from "./zip";
 
@@ -95,5 +95,32 @@ describe("against the fake core", () => {
     } finally {
       camera.stop();
     }
+  });
+});
+
+describe("lastTraceback", () => {
+  it("finds the innermost frame in the student's code and the exception", () => {
+    const log = [
+      "[robocon] IO()",
+      "Traceback (most recent call last):",
+      '  File "/var/shepherd/usercode/current/main.py", line 9, in <module>',
+      "    drive()",
+      '  File "/var/shepherd/usercode/current/lib/arm.py", line 3, in drive',
+      "    raise IOError('stuck')",
+      '  File "/usr/lib/python3/x.py", line 1, in helper',
+      "    ^^^^",
+      "OSError: stuck",
+      "",
+    ].join("\n");
+    expect(lastTraceback(log)).toEqual({ file: "lib/arm.py", line: 3, message: "OSError: stuck" });
+  });
+
+  it("finds a syntax error, which has no Traceback header", () => {
+    const log = ['  File "/var/shepherd/usercode/current/main.py", line 4', "    x = = 1", "        ^", "SyntaxError: invalid syntax", ""].join("\n");
+    expect(lastTraceback(log)).toEqual({ file: "main.py", line: 4, message: "SyntaxError: invalid syntax" });
+  });
+
+  it("is undefined without one", () => {
+    expect(lastTraceback("all fine\n")).toBeUndefined();
   });
 });

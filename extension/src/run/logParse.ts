@@ -40,6 +40,46 @@ export function findTracebackRefs(line: string): TracebackRef[] {
   }));
 }
 
+export interface Traceback {
+  /** The innermost frame in the student's code, relative to the usercode folder. */
+  file: string;
+  line: number;
+  /** The exception, e.g. `ZeroDivisionError: division by zero`. */
+  message: string;
+}
+
+/** How Python reports code it couldn't compile: no `Traceback` header, just the file, the line and the error. */
+const COMPILE_ERROR = /^(SyntaxError|IndentationError|TabError)\b/;
+
+/**
+ * The last Python traceback in a run's log whose frames include the student's code, or the last
+ * compile error (`SyntaxError` and friends) in it.
+ */
+export function lastTraceback(log: string): Traceback | undefined {
+  const lines = log.replace(/\r/g, "").split("\n");
+  for (let start = lines.length - 1; start >= 0; start--) {
+    const line = lines[start]!;
+    const header = line === "Traceback (most recent call last):";
+    const compileError = !header && line.startsWith("  File ") && findTracebackRefs(line).length > 0 && !line.includes(", in ");
+    if (!header && !compileError) continue;
+    let ref = compileError ? findTracebackRefs(line).at(-1) : undefined;
+    let message = "";
+    for (const next of lines.slice(start + 1)) {
+      if (next.startsWith(" ")) {
+        ref = findTracebackRefs(next).at(-1) ?? ref;
+      } else if (next.trim()) {
+        // The first unindented line ends the traceback: the exception.
+        message = next.trim();
+        break;
+      }
+    }
+    if (compileError && !COMPILE_ERROR.test(message)) continue;
+    if (ref) return { file: ref.file, line: ref.line, message };
+    if (header) return undefined;
+  }
+  return undefined;
+}
+
 /**
  * The workspace file for a robot-relative path, or undefined if it would leave the workspace.
  * `entry` is the file the last run started from, when it wasn't `main.py`: the robot ran it as `main.py`.

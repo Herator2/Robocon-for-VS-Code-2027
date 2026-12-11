@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import * as vscode from "vscode";
+import { refreshShims, setUpForAgents } from "./agent/setup";
 import { docsSource, onlineDocsUrl, robotDocsPath, RULEBOOK, type DocsPage } from "./docs/docs";
 import { createBackend } from "./network/backend";
 import { RobotNetwork, type RobotNetworkConfig } from "./network/robotNetwork";
@@ -24,6 +25,8 @@ const DEFAULT_HOST = "robot.local";
 const config = () => vscode.workspace.getConfiguration("robocon");
 const passwordKey = (ssid: string) => `robocon.wifi.${ssid}`;
 const workspaceRoot = () => vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+/** The bundled command line, run by VS Code's own Node (`ELECTRON_RUN_AS_NODE`). */
+const cliLocation = (context: vscode.ExtensionContext) => ({ node: process.execPath, cli: path.join(context.extensionPath, "out", "cli.js") });
 
 export function activate(context: vscode.ExtensionContext): void {
   const terminal = new LogTerminal();
@@ -388,7 +391,30 @@ export function activate(context: vscode.ExtensionContext): void {
       }),
     ),
     vscode.commands.registerCommand("robocon.showLog", () => terminal.show()),
+    vscode.commands.registerCommand(
+      "robocon.setUpAgents",
+      guard(async () => {
+        const root = requireRoot();
+        const written = setUpForAgents(root, cliLocation(context));
+        const open = "Open AGENTS.md";
+        const choice = await vscode.window.showInformationMessage(
+          `Robocon: coding agents can now run .robocon/bin/robocon in this folder. Wrote ${written.join(", ")}.`,
+          open,
+        );
+        if (choice === open) await vscode.window.showTextDocument(vscode.Uri.file(path.join(root, "AGENTS.md")));
+      }),
+    ),
   );
+
+  // The shim names this copy of the extension, which moves when it updates.
+  const root = workspaceRoot();
+  if (root) {
+    try {
+      refreshShims(root, cliLocation(context));
+    } catch {
+      /* a read-only folder: the old shim stays */
+    }
+  }
 
   connect();
   trackEditor(vscode.window.activeTextEditor);
