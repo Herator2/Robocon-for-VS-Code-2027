@@ -130,6 +130,7 @@ Known OS risks:
    - how log replay behaves
    - the timing of `user/state` changes
    - macOS dongle drivers
+8. **M8 Agent CLI (done):** a `robocon` CLI so coding agents can run, measure and compare robot code on their own. See below.
 
 ## M4 formats
 - **Tracebacks:** `File "/var/shepherd/usercode/current/x.py", line N` in the log terminal opens the workspace's `x.py` at line N. Paths that would leave the workspace are ignored.
@@ -148,6 +149,65 @@ Known OS risks:
 - **Projects:** `/files/list` never includes `main.py`, so import and save skip it. Only top-level `.py` files are touched, and both commands ask before overwriting. Syncing is manual (two commands), not automatic.
 - **Headers:** only the unbroken run of `#::sheep:` lines at the top of a file counts. A line the robot would ignore or misread gets a warning marker. Snippets are `sheep-name`, `sheep-12v`, `sheep-5v` and `sheep-servo`.
 - **Docs and rulebook** always open from docs.robocon.uk, except while the robot's Wi-Fi is this computer's only network (switch mode has borrowed the adapter, or the current Wi-Fi is the robot's): then they open the robot's copy. A dongle keeps the main Wi-Fi, so it doesn't count. **Team image** and **patch** are uploaded as multipart `file`; a patch asks for confirmation first.
+
+## M8 Command line for agents (done)
+Goal: any coding agent (Claude Code, Gemini CLI, Codex, in T3 or a plain terminal) can run robot code, read the result, and compare a change against a baseline without VS Code, so several agents can compete on performance optimisations of the same code and the best one is kept. Everything goes through a `robocon` CLI with JSON output, because every agent can use a shell; an MCP server is not needed.
+
+### What blocks this today
+- Run, Stop, logs, plots and the hardware report are only reachable through VS Code commands and webviews. `RunSession`, `zipWorkspace`, `LogParser` and `ShepherdClient` don't import `vscode`, so the CLI reuses them.
+- The fake core's websocket ports are fixed (5001, 10100), and `endpointsFor()` assumes them, so two agents in separate worktrees can't each run a fake.
+- The stub's sensors are constant (ultrasound 1 m, encoders 0, no markers) and actuator calls are only log lines, so two versions of the code can't be compared.
+- `time.sleep` is real: a comp run takes 180 s on the fake.
+- Laptop timings are not Pi timings, and the fake does no AprilTag detection, so vision cost is only measurable on a robot.
+
+### Steps
+1. **Ports.** `FAKE_CORE_WS_PORT` and `FAKE_CORE_STATUS_PORT` (0 = pick a free one) next to `FAKE_CORE_HTTP_PORT`. `Endpoints` carries explicit ports; `endpointsFor()` keeps the brain's defaults.
+2. **`robocon run`** (`cli/`, bundled into the extension as `out/cli.js`):
+   `robocon run [--entry f.py] [--zone red] [--mode dev|comp] [--timeout 30s] [--target fake|robot.local] [--json]`.
+   With `fake` (the default) it starts a private fake core on free ports and stops it afterwards. It uploads, starts, waits for `post_run` or the timeout, stops, saves the log to `.robocon/logs/` (so the run also shows up for a human), and prints:
+   ```json
+   { "outcome": "ok|traceback|timeout|error", "target": "fake", "durationMs": 0,
+     "traceback": { "file": "main.py", "line": 12, "message": "..." },
+     "hardware": {}, "plots": { "speed": { "n": 0, "min": 0, "max": 0, "mean": 0, "last": 0 } },
+     "trace": ".robocon/runs/<id>/trace.jsonl", "log": ".robocon/logs/<file>" }
+   ```
+   Exit codes: 0 ok, 1 student code failed (traceback or timeout), 2 the tool or robot failed. Also `robocon stop`, `robocon logs [--follow]`, `robocon status --json`.
+3. **A fake that can be measured** (stub only, set by the fake core through environment variables):
+   - `ROBOCON_TRACE`: every `robocon` call is also written as a JSON line `{t, call, args}`.
+   - `ROBOCON_SCENARIO`: a JSON file of sensor readings over time (ultrasound, GPIO, encoders, markers seen), so code takes the same branches every run.
+   - `ROBOCON_SEED`: seeds `random` and `PYTHONHASHSEED`.
+   - `ROBOCON_FAST=1`: a `sitecustomize.py` replaces `time.sleep/time/monotonic/perf_counter` with a virtual clock, so a 180 s run takes about a second; each `robocon` call also advances it, so busy loops end too. Threads are out of scope at first; code that starts threads runs in real time and the result says so.
+4. **`robocon compare`**: `robocon compare --base <git ref> [--runs 5] [--scenario s.json] [--target …] [--profile] [--json]`. It checks the base out into a temporary `git worktree`, runs both versions with the same scenario and seed, and reports:
+   - **Behaviour:** the diff between the two actuator traces. An optimisation must leave it empty unless the agent was asked to change behaviour; a non-empty diff fails the command.
+   - **Speed:** median and spread over the runs of wall time, CPU time, peak memory, and loop rate (`robocon` calls per second, or `@@tick` lines the code prints once per loop). A change counts only when it's bigger than the spread.
+   - With `--profile`, the top functions by cumulative time from `cProfile`, for both versions.
+   Output is JSON plus a Markdown table, written to `.robocon/runs/<id>/`, so results from different agents can be compared side by side.
+5. **Real robot.** Agents may use `--target robot.local` like the fake. Because there's one robot and possibly several agents, the CLI takes a lock (`.robocon/robot.lock` plus a check that the robot is `ready`, not `running`), queues behind it, and always stops the robot at the end. Real-robot runs are the reference for speed and the only place vision cost is measured; `compare` on the fake is for quick iteration and the behaviour check. Network switching is not done by the CLI: the robot must already be reachable (dongle mode or its Wi-Fi).
+6. **Setting up a workspace for agents.** A command, "Robocon: Set Up for AI Agents", writes:
+   - `.robocon/bin/robocon`, a shim that runs the extension's bundled CLI with VS Code's own Node (`ELECTRON_RUN_AS_NODE=1`), so nothing else is installed. Its path is rewritten whenever the extension updates.
+   - `AGENTS.md` describing the loop (run, take a baseline, change, `compare`, report the trace diff and timings, never commit a change that alters the trace unless asked), with `CLAUDE.md` importing it and `GEMINI.md` doing the same (Gemini CLI reads `GEMINI.md` by default).
+   - A sample `.robocon/scenarios/default.json`.
+7. **This repo.** An `AGENTS.md` at the root pointing at `npm run check`, for agents working on the extension itself.
+
+### As built
+- **Where:** `extension/src/cli.ts` (bundled as `out/cli.js`, with the fake library copied to `stub/` beside `out/`), `extension/src/agent/` (`run`, `compare`, `lock`, `setup`), and the fake library's `_robocon_sim.py` plus a `sitecustomize.py` that loads it.
+- **Trace:** holds the calls that drive the robot (motors, servos, pins, power, LED, camera setup), not reads. Reads are only counted, so caching a sensor reading doesn't count as a behaviour change. `compare` compares the calls and their arguments in order, not their times. Each write moves the virtual clock on by 1 ms; reads only do in a busy loop (every 100 reads in a row with no sleep or write move it 0.1 s), so caching a reading leaves the trace alone.
+- **Timeouts on the virtual clock:** `--timeout` also limits virtual time, so a `while True` loop in dev mode ends after 30 virtual seconds instead of spinning for 30 real ones, and is reported as `timeout`. In comp mode the default is 200 s, so the 180 s comp limit ends the run (`ok`) first.
+- **Lock:** a file in the OS temp folder named after the robot's address, not `.robocon/robot.lock`, because each worktree has its own `.robocon`. A lock left by a process that died is taken over, under a second short-lived lock so two waiters can't both take it; a process only ever removes its own lock (by a random token). Interrupting a run that is still queued doesn't stop the robot.
+- **Stopping an instrumented run:** the fake sends SIGTERM, then SIGKILL after a second, so a timed-out run still writes its stats and profile. v5 only announces state changes, so the CLI can't tell whether a person is running code on the robot; the lock only keeps agents from running over each other, and an upload resets the robot.
+- **Ports:** `endpointsFor(address, {ws, status})`; `--ws-port`/`--status-port` reach a fake core started with `FAKE_CORE_WS_PORT`/`FAKE_CORE_STATUS_PORT`.
+- **Setup:** "Robocon: Set Up for AI Agents" writes `.robocon/bin/robocon` and `robocon.cmd` (git-ignored by `.robocon/bin/.gitignore`), a marked section in `AGENTS.md` (its other content is kept), `@AGENTS.md` in `CLAUDE.md` and `GEMINI.md`, and a sample scenario. On activation, an existing shim is rewritten if the extension has moved.
+
+### Testing
+- CLI unit tests against the in-process fake: outcomes, exit codes, JSON shape, a traceback mapped to the workspace.
+- Stub tests: the same scenario and seed give byte-identical traces; the virtual clock ends a 180 s comp run in under 5 s.
+- `compare` on a fixture repo with two commits: a pure refactor gives an empty diff; a behaviour change gives a non-empty diff and exit 1.
+- Two fakes on automatic ports at once, as two worktrees would run them.
+- The lock: two concurrent `--target` runs against one fake are serialised.
+
+### Open questions
+- Whether `@@tick` or the rate of `robocon` calls is the better loop-rate measure on real code.
+- Whether a simple 2D drive simulator (motor power → pose → ultrasound and markers) is worth building later, so agents can optimise task results and not only speed.
 
 ## Non-goals
 - Blockly

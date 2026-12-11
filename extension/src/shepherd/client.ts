@@ -12,10 +12,21 @@ export interface Endpoints {
   status: string;
 }
 
-/** Where a brain serves each surface, given `host` or `host:httpPort` (the latter for the fake core on 8080). */
-export function endpointsFor(address: string): Endpoints {
+/** The brain's websocket ports. A fake core can be told to use others. */
+export const DEFAULT_WS_PORT = 5001;
+export const DEFAULT_STATUS_PORT = 10100;
+
+/**
+ * Where a brain serves each surface, given `host` or `host:httpPort` (the latter for the fake core on 8080),
+ * and the websocket ports when they aren't the brain's.
+ */
+export function endpointsFor(address: string, ports: { ws?: number; status?: number } = {}): Endpoints {
   const { hostname, host } = new URL(`http://${address}`);
-  return { http: `http://${host}`, ws: `ws://${hostname}:5001`, status: `ws://${hostname}:10100` };
+  return {
+    http: `http://${host}`,
+    ws: `ws://${hostname}:${ports.ws ?? DEFAULT_WS_PORT}`,
+    status: `ws://${hostname}:${ports.status ?? DEFAULT_STATUS_PORT}`,
+  };
 }
 
 const fileForm = (name: string, data: Uint8Array, type: string) => {

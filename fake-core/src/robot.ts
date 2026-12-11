@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -22,6 +22,24 @@ export interface RobotOptions {
   stubDir: string;
 }
 
+/** What the fake can do to the student's code, beyond what a robot does (see the stub's `_robocon_sim.py`). */
+export interface Instrumentation {
+  /** Append every actuator call to this file as JSON lines. */
+  traceFile?: string;
+  /** Write call counts, timings and peak memory here when the code exits. */
+  statsFile?: string;
+  /** Sensor readings over time. */
+  scenarioFile?: string;
+  /** Seeds `random` and Python's hash seed. */
+  seed?: number;
+  /** A virtual clock, so sleeps take no time and a comp run ends in about a second. */
+  fast?: boolean;
+  /** With `fast`, end the run after this many virtual seconds, printing `[robocon] time limit reached`. */
+  timeLimitSeconds?: number;
+  /** Write the top functions by cumulative time here. */
+  profileFile?: string;
+}
+
 interface RobotEvents {
   state: [RunState];
   /** Live log output, including the clear-screen sequence sent on `ready`. */
@@ -36,11 +54,16 @@ interface RobotEvents {
 export class Robot extends EventEmitter<RobotEvents> {
   state: RunState = "init";
   batteryVolts = 12.1;
+  /** Applies to every run from the next start. */
+  instrumentation: Instrumentation = {};
   private log: Buffer[] = [];
   private proc?: ChildProcess;
   private timeout?: NodeJS.Timeout;
   private queue: Promise<void> = Promise.resolve();
-  private readonly codeDir = mkdtempSync(path.join(tmpdir(), "fake-core-"));
+  // The real path, as Python prints it (macOS's temp folder is behind a symlink).
+  private readonly codeDir = realpathSync(mkdtempSync(path.join(tmpdir(), "fake-core-")));
+  /** Matches the code folder in output, and the rest of the path after it. */
+  private readonly codePath = new RegExp(`${this.codeDir.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^"\r\n]*)`, "g");
 
   constructor(private readonly options: RobotOptions) {
     super();
@@ -128,12 +151,13 @@ export class Robot extends EventEmitter<RobotEvents> {
         PYTHONIOENCODING: "utf-8",
         ROBOCON_ZONE: zone,
         ROBOCON_MODE: mode,
+        ...this.instrumentationEnv(),
       },
     });
     this.proc = proc;
-    // Tracebacks should point at the path a real brain would show.
+    // Tracebacks should point at the path a real brain would show, with forward slashes on Windows too.
     const rewrite = (chunk: Buffer) =>
-      this.write(Buffer.from(chunk.toString("utf8").replaceAll(this.codeDir, USERCODE_PATH)));
+      this.write(Buffer.from(chunk.toString("utf8").replace(this.codePath, (_, rest: string) => USERCODE_PATH + rest.replaceAll("\\", "/"))));
     proc.stdout.on("data", rewrite);
     proc.stderr.on("data", rewrite);
     proc.on("error", (err) => this.write(Buffer.from(`failed to start ${this.options.python}: ${err.message}\n`)));
@@ -146,11 +170,37 @@ export class Robot extends EventEmitter<RobotEvents> {
     if (mode === "comp") this.timeout = setTimeout(() => void this.enqueue(() => this.kill()), this.options.compTimeoutMs);
   }
 
-  /** Kill the usercode and wait until it has exited; its `close` handler moves the state to `post_run`. */
+  private instrumentationEnv(): Record<string, string> {
+    const { traceFile, statsFile, scenarioFile, seed, fast, timeLimitSeconds, profileFile } = this.instrumentation;
+    const env: Record<string, string | undefined> = {
+      ROBOCON_TRACE: traceFile,
+      ROBOCON_STATS: statsFile,
+      ROBOCON_SCENARIO: scenarioFile,
+      ROBOCON_SEED: seed === undefined ? undefined : String(seed),
+      PYTHONHASHSEED: seed === undefined ? undefined : String(seed),
+      ROBOCON_FAST: fast ? "1" : undefined,
+      ROBOCON_COMP_LIMIT: fast ? String(this.options.compTimeoutMs / 1000) : undefined,
+      ROBOCON_TIME_LIMIT: fast && timeLimitSeconds !== undefined ? String(timeLimitSeconds) : undefined,
+      ROBOCON_PROFILE: profileFile,
+    };
+    return Object.fromEntries(Object.entries(env).filter((e): e is [string, string] => e[1] !== undefined));
+  }
+
+  /**
+   * Kill the usercode and wait until it has exited; its `close` handler moves the state to `post_run`.
+   * An instrumented run first gets a moment to write its stats and profile, as `_robocon_sim.py` does on SIGTERM.
+   */
   private async kill(): Promise<void> {
     const proc = this.proc;
     if (!proc) return;
     const closed = new Promise<void>((resolve) => proc.once("close", () => resolve()));
+    if (Object.keys(this.instrumentationEnv()).length && process.platform !== "win32") {
+      proc.kill("SIGTERM");
+      const timer = setTimeout(() => proc.kill("SIGKILL"), 1000);
+      await closed;
+      clearTimeout(timer);
+      return;
+    }
     proc.kill("SIGKILL");
     await closed;
   }

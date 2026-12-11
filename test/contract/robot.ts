@@ -2,7 +2,10 @@ import { zipSync, strToU8 } from "fflate";
 
 const robotUrl = new URL(process.env.ROBOT_URL!);
 export const httpUrl = (p: string) => new URL(p, robotUrl);
-export const wsUrl = (topic: string, port = 5001) => `ws://${robotUrl.hostname}:${port}/${topic}`;
+// A real brain uses 5001 and 10100; the in-process fake picks free ports and passes them on.
+export const WS_PORT = Number(process.env.ROBOT_WS_PORT) || 5001;
+export const STATUS_PORT = Number(process.env.ROBOT_STATUS_PORT) || 10100;
+export const wsUrl = (topic: string, port = WS_PORT) => `ws://${robotUrl.hostname}:${port}/${topic}`;
 
 export type Message = string | Buffer;
 

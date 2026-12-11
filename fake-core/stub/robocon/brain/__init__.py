@@ -1,9 +1,12 @@
-"""Fake hardware: every write is printed, reads return quiet defaults.
+"""Fake hardware: every write is printed and traced, reads come from the run's
+scenario (see `_robocon_sim`) or return quiet defaults.
 
 Errors match the real library: a second IO(), a motor other than 0 or 1, and
 using a pin in the wrong mode all raise the same exceptions as on a robot.
 """
 import logging
+
+import _robocon_sim as _sim
 
 OUTPUT = "OUTPUT"
 INPUT = "INPUT"
@@ -16,10 +19,6 @@ INPUT_QUADRATURE = "INPUT_QUADRATURE"
 _MODES = (OUTPUT, INPUT, INPUT_ANALOG, INPUT_PULLUP, PWM_SERVO, INPUT_ULTRASOUND, INPUT_QUADRATURE)
 
 
-def _log(text):
-    print(f"[robocon] {text}", flush=True)
-
-
 def _clamp(value, smallest, largest):
     return max(smallest, min(largest, value))
 
@@ -27,6 +26,7 @@ def _clamp(value, smallest, largest):
 class GreenGiantGPIOPin:
     def __init__(self, name):
         self._name = name
+        self._group, self._index = name.rstrip("]").split("[")
         self._mode = INPUT
         self._digital = False
         self._pwm = 0.0
@@ -45,52 +45,60 @@ class GreenGiantGPIOPin:
         if mode not in _MODES:
             raise KeyError(mode)
         self._mode = mode
-        _log(f"{self._name}.mode = {mode}")
+        _sim.write(f"{self._name}.mode = {mode}", f"{self._name}.mode", mode)
 
     @property
     def digital(self):
         self._need((INPUT, INPUT_PULLUP, OUTPUT), "Digital read")
-        return self._digital if self._mode == OUTPUT else self._mode == INPUT_PULLUP
+        if self._mode == OUTPUT:
+            return _sim.read(self._digital)
+        return _sim.read(bool(self._sensor("digital", self._mode == INPUT_PULLUP)))
 
     @digital.setter
     def digital(self, value):
         self._need((OUTPUT,), "Digital write")
         self._digital = bool(value)
-        _log(f"{self._name}.digital = {self._digital!r}")
+        _sim.write(f"{self._name}.digital = {self._digital!r}", f"{self._name}.digital", self._digital)
 
     @property
     def analog(self):
         self._need((INPUT_ANALOG, PWM_SERVO), "Analog read")
-        return 0.0
+        return _sim.read(float(self._sensor("analog", 0.0)))
 
     @property
     def pwm(self):
         self._need((PWM_SERVO,), "PWM read")
-        return self._pwm
+        return _sim.read(self._pwm)
 
     @pwm.setter
     def pwm(self, percent):
         self._need((PWM_SERVO,), "PWM write")
         self._pwm = percent
-        _log(f"{self._name} = {percent!r}")
+        _sim.write(f"{self._name} = {percent!r}", self._name, percent)
 
     @property
     def qe_value(self):
         self._need((INPUT_QUADRATURE,), "Quadrature encoder read")
-        return self._qe
+        # The scenario gives the wheel's count since the start; a write sets where it reads from.
+        return _sim.read(int(self._sensor("encoder", 0)) - self._qe)
 
     @qe_value.setter
     def qe_value(self, value):
         self._need((INPUT_QUADRATURE,), "Quadrature encoder write")
-        self._qe = value
+        self._qe = int(self._sensor("encoder", 0)) - value
+        _sim.write(f"{self._name}.qe_value = {value!r}", f"{self._name}.qe_value", value)
 
     def ultrasound_reset(self):
         self._need((INPUT_ULTRASOUND,), "Ultrasound reset")
+        _sim.write(f"{self._name}.ultrasound_reset()", f"{self._name}.ultrasound_reset")
 
     def ultrasound_read(self):
-        """There's nothing in front of a laptop's imaginary sensor: always 1 m."""
+        """The scenario's distance, or 1 m when it gives none."""
         self._need((INPUT_ULTRASOUND,), "Ultrasound read")
-        return 1.0
+        return _sim.read(float(self._sensor("ultrasound", 1.0)))
+
+    def _sensor(self, kind, default):
+        return _sim.sensor(self._group, self._index, kind, default)
 
     def __setitem__(self, value):
         if self._mode == PWM_SERVO:
@@ -127,17 +135,17 @@ class GreenGiantMotors:
     def __getitem__(self, index):
         if index not in (0, 1):
             raise IndexError(f"motor index must be in (0,1) but instead got {index}")
-        return self._power[index]
+        return _sim.read(self._power[index])
 
     def __setitem__(self, index, percent):
         if index not in (0, 1):
             raise IndexError(f"motor index must be in (0,1) but instead got {index}")
         self._power[index] = _clamp(percent, -100, 100)
-        _log(f"motors[{index}] = {percent!r}")
+        _sim.write(f"motors[{index}] = {percent!r}", f"motors[{index}]", percent)
 
     def stop(self):
         self._power = [0.0, 0.0]
-        _log("motors.stop()")
+        _sim.write("motors.stop()", "motors.stop")
 
 
 class IO:
@@ -151,7 +159,7 @@ class IO:
         self.servos = GreenGiantGPIOPinList("servos")
         self.gpio = GreenGiantGPIOPinList("gpio")
         self.motors = GreenGiantMotors(max_motor_voltage)
-        _log("IO()")
+        _sim.write("IO()", "IO", max_motor_voltage, self._12v, self._5v)
         type(self)._initialised = True
 
     @property
@@ -165,7 +173,7 @@ class IO:
     @enable_12v.setter
     def enable_12v(self, on):
         self._12v = bool(on)
-        _log(f"enable_12v = {self._12v!r}")
+        _sim.write(f"enable_12v = {self._12v!r}", "enable_12v", self._12v)
 
     @property
     def enable_5v(self):
@@ -174,14 +182,14 @@ class IO:
     @enable_5v.setter
     def enable_5v(self, on):
         self._5v = bool(on)
-        _log(f"enable_5v = {self._5v!r}")
+        _sim.write(f"enable_5v = {self._5v!r}", "enable_5v", self._5v)
 
     def stop(self):
         self.enable_12v = False
         self.motors.stop()
 
     def set_user_led(self, val=True):
-        _log(f"set_user_led({val!r})")
+        _sim.write(f"set_user_led({val!r})", "set_user_led", val)
 
 
 __all__ = ("IO", "OUTPUT", "INPUT", "INPUT_ANALOG", "INPUT_PULLUP", "PWM_SERVO", "INPUT_ULTRASOUND", "INPUT_QUADRATURE")

@@ -99,6 +99,10 @@
         "title": "Robocon: Turn Off Code Completion for robocon"
       },
       {
+        "command": "robocon.setUpAgents",
+        "title": "Robocon: Set Up for AI Agents"
+      },
+      {
         "command": "robocon.openSettings",
         "title": "Robocon: Open Settings",
         "icon": "$(settings-gear)"
