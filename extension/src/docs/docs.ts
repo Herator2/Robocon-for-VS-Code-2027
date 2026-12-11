@@ -11,12 +11,17 @@ export const onlineDocsUrl = (page: DocsPage = "") => new URL(page, ONLINE_DOCS)
 /** The same page on the robot's offline copy, as a path on its web server. */
 export const robotDocsPath = (page: DocsPage = "") => `/docs/${page}`;
 
-/** True if the online docs answer: false offline, or while this computer is on the robot's network. */
-export async function onlineDocsReachable(fetchImpl: typeof fetch = fetch, timeoutMs = 2500): Promise<boolean> {
-  try {
-    const res = await fetchImpl(ONLINE_DOCS, { method: "HEAD", signal: AbortSignal.timeout(timeoutMs) });
-    return res.ok;
-  } catch {
-    return false;
-  }
+/** Robot networks are named RoboConYYYY-XXXX. */
+const ROBOT_SSID = /^RoboCon\d{4}-/i;
+
+/**
+ * Where to open the docs from. Always online, unless the robot's Wi-Fi is this computer's only
+ * network: switch mode has borrowed the adapter, or the Wi-Fi it is on is a robot's.
+ * A dongle keeps the main Wi-Fi, so it doesn't count.
+ */
+export function docsSource(network: { switched: boolean; currentSsid?: string; robotSsid?: string }): "online" | "robot" {
+  if (network.switched) return "robot";
+  const current = network.currentSsid;
+  if (current && (current === network.robotSsid || ROBOT_SSID.test(current))) return "robot";
+  return "online";
 }

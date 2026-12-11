@@ -14,6 +14,8 @@ export interface SidebarInput {
   connected: boolean;
   /** Switch mode: the network the adapter will go back to. */
   returnTo?: string;
+  /** The robot's Wi-Fi is this computer's only network, so the docs open from the robot. */
+  docsFromRobot?: boolean;
   state?: RunState;
   offline: string[];
   hardware?: HardwareReport;
@@ -68,6 +70,8 @@ export interface SidebarModel {
   };
   log: string[];
   projects: { files: { name: string; note: string; mark: string; tone: Tone }[]; summary: string; empty: string };
+  /** Under Docs and Rulebook: where they open from. */
+  docsNote: string;
 }
 
 const STEPS: RunState[] = ["init", "ready", "running", "post_run"];
@@ -155,6 +159,7 @@ export function sidebarModel(input: SidebarInput): SidebarModel {
       summary: projects ? `${onRobot} on robot` : "",
       empty: projects ? "No Python projects here or on the robot." : "Connect to the robot to compare projects.",
     },
+    docsNote: input.docsFromRobot ? "The robot's copy, while on its Wi-Fi" : "docs.robocon.uk",
   };
 }
 

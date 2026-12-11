@@ -123,6 +123,7 @@
         return row;
       }),
     );
+    for (const note of document.querySelectorAll("[data-docs-note]")) note.textContent = model.docsNote;
     tick();
   }
 

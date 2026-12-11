@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { onlineDocsReachable, onlineDocsUrl, robotDocsPath, RULEBOOK } from "./docs";
+import { docsSource, onlineDocsUrl, robotDocsPath, RULEBOOK } from "./docs";
 
 describe("docs links", () => {
   it("builds the same page online and on the robot", () => {
@@ -10,13 +10,14 @@ describe("docs links", () => {
     expect(robotDocsPath(RULEBOOK)).toBe("/docs/assets/Rulebook.pdf");
   });
 
-  it("reports the online docs as unreachable when the request fails or errors", async () => {
-    expect(await onlineDocsReachable(async () => new Response(null, { status: 200 }))).toBe(true);
-    expect(await onlineDocsReachable(async () => new Response(null, { status: 503 }))).toBe(false);
-    expect(
-      await onlineDocsReachable(async () => {
-        throw new TypeError("fetch failed");
-      }),
-    ).toBe(false);
+  it("opens online unless the robot's Wi-Fi is the only network", () => {
+    expect(docsSource({ switched: false, currentSsid: "HomeWiFi", robotSsid: "RoboCon2027-AB12" })).toBe("online");
+    expect(docsSource({ switched: false })).toBe("online");
+    // Switch mode has borrowed the only adapter.
+    expect(docsSource({ switched: true, currentSsid: "RoboCon2027-AB12" })).toBe("robot");
+    // Joined the robot's Wi-Fi by hand, configured or not.
+    expect(docsSource({ switched: false, currentSsid: "RoboCon2027-AB12", robotSsid: "RoboCon2027-AB12" })).toBe("robot");
+    expect(docsSource({ switched: false, currentSsid: "robocon2026-zz99" })).toBe("robot");
+    expect(docsSource({ switched: false, currentSsid: "MyBot", robotSsid: "MyBot" })).toBe("robot");
   });
 });

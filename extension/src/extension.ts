@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import * as vscode from "vscode";
-import { onlineDocsReachable, onlineDocsUrl, robotDocsPath, RULEBOOK, type DocsPage } from "./docs/docs";
+import { docsSource, onlineDocsUrl, robotDocsPath, RULEBOOK, type DocsPage } from "./docs/docs";
 import { createBackend } from "./network/backend";
 import { RobotNetwork, type RobotNetworkConfig } from "./network/robotNetwork";
 import { CameraFeed } from "./run/camera";
@@ -71,6 +71,7 @@ export function activate(context: vscode.ExtensionContext): void {
         networkMode: config().get("networkMode", "switch"),
         connected: session.isConnected,
         returnTo: network.returnNetwork,
+        docsFromRobot: network.switched,
         state: session.state,
         offline: session.offline,
         hardware: session.hardware,
@@ -209,9 +210,10 @@ export function activate(context: vscode.ExtensionContext): void {
   };
   const pickFile = async (title: string, filters: Record<string, string[]>) =>
     (await vscode.window.showOpenDialog({ title, canSelectMany: false, filters }))?.[0]?.fsPath;
-  /** Open a docs page online, or the robot's copy of it when the internet isn't reachable. */
+  /** Open a docs page online, or the robot's copy of it when the robot's Wi-Fi is the only network. */
   const openDocsPage = async (page: DocsPage) => {
-    if (await onlineDocsReachable()) {
+    const source = docsSource({ switched: network.switched, currentSsid: await network.currentNetwork(), robotSsid: config().get<string>("ssid") || undefined });
+    if (source === "online") {
       await vscode.env.openExternal(vscode.Uri.parse(onlineDocsUrl(page)));
       return;
     }

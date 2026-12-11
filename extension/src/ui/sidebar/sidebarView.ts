@@ -121,8 +121,8 @@ ${action("robocon.uploadPatch", ICONS.patch, "Upload Patch", "Updates robot soft
 ${section(
   "help",
   "Help",
-  `${action("robocon.openDocs", ICONS.book, "Docs", "docs.robocon.uk · the robot's copy offline", ICONS.external)}
-${action("robocon.openRulebook", ICONS.rulebook, "Rulebook", "PDF · docs.robocon.uk · the robot's copy offline", ICONS.external)}`,
+  `${action("robocon.openDocs", ICONS.book, "Docs", '<span data-docs-note=""></span>', ICONS.external)}
+${action("robocon.openRulebook", ICONS.rulebook, "Rulebook", 'PDF · <span data-docs-note=""></span>', ICONS.external)}`,
 )}
 </main>
 <template id="file-icon">${ICONS.file}</template>`;
