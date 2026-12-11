@@ -45,8 +45,8 @@ describe("fake core faults", () => {
     const log = await subscribe(core.wsUrl, "robot/log");
     await post("/control/start", { zone: "red", mode: "dev" });
     await log.until(() => log.text().includes("hi"));
-    expect(log.text()).toContain("Battery: 10.2V");
-    expect(log.text()).toContain("Warnings: LOW BATTERY");
+    expect(log.text()).toContain("Battery Voltage: 10.20v");
+    expect(log.text()).toContain("Battery low");
   });
 
   it("publishes a service going offline on both sockets", async () => {
@@ -85,6 +85,6 @@ describe("fake core faults", () => {
     const state = await subscribe(core.wsUrl, "user/state");
     await post("/__fake/button");
     await state.until(() => state.messages.length === 2);
-    expect(state.messages).toEqual(['{"state":"running"}', '{"state":"post_run"}']);
+    expect(state.messages).toEqual(['{"state":"running"}', '{"state":"postrun"}']);
   });
 });

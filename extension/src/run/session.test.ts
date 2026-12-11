@@ -40,7 +40,7 @@ describe("run session against the fake core", () => {
     await connect('print("hello from main")\n');
     expect(await session.reachable()).toBe(true);
     await session.start(zipWorkspace(workspace), "blue", "dev");
-    await session.waitForState("post_run");
+    await session.waitForState("postrun");
     const file = await saved;
     expect(file).toContain(path.join(".robocon", "logs"));
     expect(logOf(file)).toContain("HARDWARE REPORT");
@@ -52,7 +52,7 @@ describe("run session against the fake core", () => {
     await connect('print("hello from main")\n');
     writeFileSync(path.join(workspace, "demo.py"), 'print("hello from demo")\n');
     await session.start(zipWorkspace(workspace, "demo.py"), "red", "dev");
-    await session.waitForState("post_run");
+    await session.waitForState("postrun");
     const log = logOf(await saved);
     expect(log).toContain("hello from demo");
     expect(log).not.toContain("hello from main");
@@ -69,7 +69,7 @@ describe("run session against the fake core", () => {
     expect(session.run?.zone).toBe("red");
     await started;
     await session.stop();
-    await session.waitForState("post_run");
+    await session.waitForState("postrun");
     await session.restart();
     await session.waitForState("ready");
     const file = await saved;
@@ -82,8 +82,8 @@ describe("run session against the fake core", () => {
     await session.start(zipWorkspace(workspace), "green", "comp");
     await session.waitForState("running");
     expect(statusText(session)).toMatch(/running 3:00|running 2:5\d/);
-    await session.waitForState("post_run");
-    expect(statusText(session)).toBe("$(circuit-board) Robot: post_run");
+    await session.waitForState("postrun");
+    expect(statusText(session)).toBe("$(circuit-board) Robot: postrun");
   });
 
   it("reports a service going offline, and a dropped connection", async () => {

@@ -34,14 +34,33 @@ describe("nmcli", () => {
     expect(await nmcli(fakeRun({ "nmcli -t": "lo:loopback\n" }).run).current()).toBeUndefined();
   });
 
-  it("keeps internet traffic off a dongle's robot network", async () => {
-    const { run, calls } = fakeRun();
+  const dongleSettings =
+    "connection.interface-name wlx1 802-11-wireless.ssid RoboCon2027-ABCD wifi-sec.key-mgmt wpa-psk wifi-sec.psk pw ipv4.never-default yes ipv6.never-default yes";
+
+  it("gives a dongle its own connection, kept off the default route before it connects", async () => {
+    // The user's own profile for the SSID, pinned to their main adapter, must be left alone.
+    const { run, calls } = fakeRun({ "nmcli -t -f NAME connection show": "Home\nRoboCon2027-ABCD\n" });
     await nmcli(run).join("RoboCon2027-ABCD", "pw", { iface: "wlx1", neverDefault: true });
     expect(calls).toEqual([
-      "nmcli device wifi connect RoboCon2027-ABCD password pw ifname wlx1",
-      "nmcli connection modify id RoboCon2027-ABCD ipv4.never-default yes",
-      "nmcli connection up id RoboCon2027-ABCD ifname wlx1",
+      "nmcli -t -f NAME connection show",
+      `nmcli connection add type wifi con-name RoboCon2027-ABCD (Robocon dongle) ${dongleSettings}`,
+      "nmcli connection up id RoboCon2027-ABCD (Robocon dongle)",
     ]);
+  });
+
+  it("updates the dongle connection it made before", async () => {
+    const { run, calls } = fakeRun({ "nmcli -t -f NAME connection show": "RoboCon2027-ABCD (Robocon dongle)\n" });
+    await nmcli(run).join("RoboCon2027-ABCD", "pw", { iface: "wlx1", neverDefault: true });
+    expect(calls.slice(1)).toEqual([
+      `nmcli connection modify id RoboCon2027-ABCD (Robocon dongle) ${dongleSettings}`,
+      "nmcli connection up id RoboCon2027-ABCD (Robocon dongle)",
+    ]);
+  });
+
+  it("switch mode joins with wifi connect", async () => {
+    const { run, calls } = fakeRun();
+    await nmcli(run).join("RoboCon2027-ABCD", "pw");
+    expect(calls).toEqual(["nmcli device wifi connect RoboCon2027-ABCD password pw"]);
   });
 
   it("rejoins by connection name", async () => {

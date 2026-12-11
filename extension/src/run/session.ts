@@ -16,7 +16,7 @@ const ANSI_ESCAPE = /\x1b\[[0-9;?]*[A-Za-z]/g;
 export interface SessionOptions {
   /** Called once per run, after it ends, with the run's full log. */
   saveLog?(text: string, startedAt: Date): void;
-  /** How long after `post_run` to wait for the last log lines (state and log are separate sockets). */
+  /** How long after `postrun` to wait for the last log lines (state and log are separate sockets). */
   settleMs?: number;
   retryMs?: number;
 }
@@ -158,7 +158,7 @@ export class RunSession extends EventEmitter<SessionEvents> {
     this.stateMessages++;
     if (state === "running" && previous !== "running") {
       this.runStartedAt = this.run?.startedAt ?? new Date();
-    } else if (state === "post_run" && previous === "running" && this.runStartedAt) {
+    } else if (state === "postrun" && previous === "running" && this.runStartedAt) {
       this.scheduleSave(this.runStartedAt);
     }
     if (previous === "running" && state !== "running") this.run = undefined;

@@ -74,13 +74,13 @@ export interface SidebarModel {
   docsNote: string;
 }
 
-const STEPS: RunState[] = ["init", "ready", "running", "post_run"];
-const STATE_LABEL: Record<RunState, string> = { init: "Starting", ready: "Ready", running: "Running", post_run: "Finished", patch: "Patching" };
+const STEPS: RunState[] = ["init", "ready", "running", "postrun"];
+const STATE_LABEL: Record<RunState, string> = { init: "Starting", ready: "Ready", running: "Running", postrun: "Finished", patch: "Patching" };
 const CAPTION: Record<RunState, string> = {
   init: "The robot is starting up",
   ready: "Press Run to push main.py",
   running: "Started outside VS Code",
-  post_run: "Run finished",
+  postrun: "Run finished",
   patch: "Applying a patch",
 };
 const SYNC = {
@@ -111,8 +111,9 @@ export function sidebarModel(input: SidebarInput): SidebarModel {
   const chips: SidebarModel["robot"]["chips"] = [];
   if (hardware?.batteryVolts !== undefined) chips.push({ label: `${hardware.batteryVolts.toFixed(1)} V`, tone: connected ? "ok" : "muted" });
   if (connected) chips.push(input.offline.length ? { label: `${input.offline.join(", ")} offline`, tone: "warn" } : { label: "Services up", tone: "ok" });
-  const board = hardware?.fields["Board version"];
-  if (board) chips.push({ label: `Board ${board}`, tone: "muted" });
+  // "Yes (v4)" on a Gen 2 brain.
+  const board = hardware?.fields["Robocon Board"];
+  if (board) chips.push({ label: `Board ${/\((.+)\)/.exec(board)?.[1] ?? board}`, tone: "muted" });
   if (hardware?.warnings.length) chips.push({ label: hardware.warnings.join(", "), tone: "warn" });
 
   const startedAt = running && input.run ? input.run.startedAt.getTime() : undefined;
