@@ -137,6 +137,11 @@ Known OS risks:
 - **Hardware panel:** the `Key: value` lines of the HARDWARE REPORT (the real layout is unchecked until M6; the fake core's is the assumed one), with `Warnings` highlighted. The last report is kept after the log clears.
 - **Camera:** the `camera` topic's base64 frames. Snapshots go to `.robocon/snapshots/`. Recordings are numbered images in `.robocon/recordings/<time>/`, since an encoder would be a heavy dependency. The extension only connects to the camera while the dashboard is open.
 
+## M7 Editor support for the robocon library
+- **Stubs:** `extension/typings/robocon/` holds `.pyi` stubs for the student-facing API of `systemetric/robot` master (`robocon`, `robocon.brain`, `robocon.vision`, `robocon.game`), with docstrings and links taken from docs.robocon.uk. They are copied to the extension's global storage (a path that stays the same across updates) and added to the workspace's `python.analysis.extraPaths`, after asking once (`robocon.typeHints`). Like plain Python, the stubs don't let `import robocon` reach `robocon.brain`.
+- **Checks** (`src/editor/robotLint.ts`, line-based with comments and strings blanked out): the old `robot` module, with a quick fix that rewrites to `IO`/`Camera`; `robocon.brain`/`robocon.vision` used after only `import robocon` (works on the robot only because `usercode.py` preloads them; quick fix adds the import); a second `IO()`/`Camera()`; literal motor numbers other than 0 and 1, pin numbers outside 0-3, motor powers outside -100..100 or between -1 and 1; a servo moved with no `PWM_SERVO` mode set in the file; imports that are neither stdlib, installed on the robot, nor in the project.
+- **Docs vs code:** the docs call it `detection.id`; the library has `detection.tag_id`. The stubs follow the code.
+
 ## M5 notes
 - **Projects:** `/files/list` never includes `main.py`, so import and save skip it. Only top-level `.py` files are touched, and both commands ask before overwriting. Syncing is manual (two commands), not automatic.
 - **Headers:** only the unbroken run of `#::sheep:` lines at the top of a file counts. A line the robot would ignore or misread gets a warning marker. Snippets are `sheep-name`, `sheep-12v`, `sheep-5v` and `sheep-servo`.

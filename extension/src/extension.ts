@@ -11,7 +11,9 @@ import { RunSession } from "./run/session";
 import { zipWorkspace } from "./run/zip";
 import { endpointsFor, MODES, ZONES, type Mode, type Zone } from "./shepherd/client";
 import { DashboardPanel } from "./ui/dashboardPanel";
+import { registerRobotLint } from "./ui/robotLintSupport";
 import { registerSheepHeaderSupport } from "./ui/sheepHeaderSupport";
+import { registerTypeHints } from "./ui/typeHintsSupport";
 import { LogTerminal } from "./ui/logTerminal";
 import { sidebarModel, type SidebarRequest } from "./ui/sidebar/model";
 import { SidebarView } from "./ui/sidebar/sidebarView";
@@ -254,6 +256,8 @@ export function activate(context: vscode.ExtensionContext): void {
     registerTracebackLinks(workspaceRoot, () => runEntry),
     vscode.window.onDidChangeActiveTextEditor(trackEditor),
     registerSheepHeaderSupport(),
+    registerRobotLint(workspaceRoot),
+    registerTypeHints(context),
     vscode.window.registerWebviewViewProvider(SidebarView.id, sidebar),
     vscode.workspace.onDidChangeConfiguration((e) => e.affectsConfiguration("robocon") && refresh()),
     {
