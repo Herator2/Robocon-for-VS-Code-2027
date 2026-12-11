@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkHeaders, parseHeaderLine } from "./sheepHeader";
+import { checkHeaders, headerCompletions, HEADER_KEYS, parseHeaderLine } from "./sheepHeader";
 
 const messages = (text: string) => checkHeaders(text.split("\n")).map((p) => `${p.line}: ${p.message}`);
 
@@ -27,5 +27,16 @@ describe("#::sheep: headers", () => {
   it("only counts the unbroken run at the top of the file", () => {
     expect(messages("# comment\n#::sheep:project_name:x")).toEqual(["1: Ignored: #::sheep: lines only count at the very top of the file."]);
     expect(messages("#::sheep:project_name:x\nimport robocon\n#::sheep:enable_5v:true")).toEqual(["2: Ignored: #::sheep: lines only count at the very top of the file."]);
+  });
+
+  it("completes keys, then true or false for the power switches", () => {
+    expect(headerCompletions([], "#::sheep:").map((c) => c.label)).toEqual(HEADER_KEYS);
+    expect(headerCompletions(["#::sheep:project_name:Demo"], "#::sheep:ena").length).toBe(HEADER_KEYS.length);
+    expect(headerCompletions([], "#::sheep:enable_12v:").map((c) => c.label)).toEqual(["true", "false"]);
+    expect(headerCompletions([], "#::sheep:servo0_pos:")).toEqual([]);
+  });
+
+  it("completes nothing below the header, where the robot ignores it", () => {
+    expect(headerCompletions(["import robocon"], "#::sheep:")).toEqual([]);
   });
 });

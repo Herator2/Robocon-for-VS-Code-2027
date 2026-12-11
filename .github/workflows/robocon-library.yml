@@ -1,0 +1,18 @@
+name: robocon library drift
+# Fails when systemetric/robot master no longer matches our stubs and fake
+# library. Update both, then scripts/robocon-library.ref to the new commit.
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare with systemetric/robot master
+        run: |
+          git clone --quiet --depth 1 https://github.com/systemetric/robot "$RUNNER_TEMP/robot"
+          echo "Pinned: $(cat scripts/robocon-library.ref)"
+          echo "Master: $(git -C "$RUNNER_TEMP/robot" rev-parse HEAD)"
+          python3 scripts/check-robocon-api.py "$RUNNER_TEMP/robot"

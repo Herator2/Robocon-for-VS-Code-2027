@@ -1,0 +1,7 @@
+{
+  "extraPaths": ["../../extension/typings"],
+  "pythonVersion": "3.11",
+  "typeCheckingMode": "standard",
+  "enableTypeIgnoreComments": true,
+  "reportUnnecessaryTypeIgnoreComment": "error"
+}

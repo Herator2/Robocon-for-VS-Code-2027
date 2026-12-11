@@ -43,7 +43,8 @@ describe("sidebar model", () => {
     expect(m.robot).toMatchObject({ status: "Not attached", statusDetail: "Last seen running", canDisconnect: false, canReattach: true, reattachPrimary: true });
     expect(m.robot.banner).toContain("own Wi-Fi");
     expect(m.run).toMatchObject({ live: false, badge: "Last seen running", runLabel: "Run again", startedAt: undefined });
-    expect(m.robotLinkNote).toBe("Joins the robot to open");
+    expect(m.docsNote).toBe("docs.robocon.uk");
+    expect(sidebarModel({ ...base, returnTo: "HomeWiFi", docsFromRobot: true }).docsNote).toBe("The robot's copy, while on its Wi-Fi");
   });
 
   it("warns about offline services and hardware warnings", () => {

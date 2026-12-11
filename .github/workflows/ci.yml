@@ -17,3 +17,9 @@ jobs:
       - run: npm run build
       - run: npm test
       - run: npm run test:contract
+      - run: npm run test:stubs
+      - name: Check the robocon stubs and fake library against the pinned robocon library
+        run: |
+          git clone --quiet https://github.com/systemetric/robot "$RUNNER_TEMP/robot"
+          git -C "$RUNNER_TEMP/robot" checkout --quiet "$(cat scripts/robocon-library.ref)"
+          python3 scripts/check-robocon-api.py "$RUNNER_TEMP/robot"

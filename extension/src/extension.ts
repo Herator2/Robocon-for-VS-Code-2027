@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import * as vscode from "vscode";
+import { docsSource, onlineDocsUrl, robotDocsPath, RULEBOOK, type DocsPage } from "./docs/docs";
 import { createBackend } from "./network/backend";
 import { RobotNetwork, type RobotNetworkConfig } from "./network/robotNetwork";
 import { CameraFeed } from "./run/camera";
@@ -10,7 +11,9 @@ import { RunSession } from "./run/session";
 import { zipWorkspace } from "./run/zip";
 import { endpointsFor, MODES, ZONES, type Mode, type Zone } from "./shepherd/client";
 import { DashboardPanel } from "./ui/dashboardPanel";
+import { registerRobotLint } from "./ui/robotLintSupport";
 import { registerSheepHeaderSupport } from "./ui/sheepHeaderSupport";
+import { registerTypeHints } from "./ui/typeHintsSupport";
 import { LogTerminal } from "./ui/logTerminal";
 import { sidebarModel, type SidebarRequest } from "./ui/sidebar/model";
 import { SidebarView } from "./ui/sidebar/sidebarView";
@@ -70,6 +73,7 @@ export function activate(context: vscode.ExtensionContext): void {
         networkMode: config().get("networkMode", "switch"),
         connected: session.isConnected,
         returnTo: network.returnNetwork,
+        docsFromRobot: network.switched,
         state: session.state,
         offline: session.offline,
         hardware: session.hardware,
@@ -208,10 +212,17 @@ export function activate(context: vscode.ExtensionContext): void {
   };
   const pickFile = async (title: string, filters: Record<string, string[]>) =>
     (await vscode.window.showOpenDialog({ title, canSelectMany: false, filters }))?.[0]?.fsPath;
-  const openOnRobot = (urlPath: string) =>
-    withRobot("connecting to the robot", async (active) => {
-      await vscode.env.openExternal(vscode.Uri.parse(new URL(urlPath, active.client.baseUrl).href));
+  /** Open a docs page online, or the robot's copy of it when the robot's Wi-Fi is the only network. */
+  const openDocsPage = async (page: DocsPage) => {
+    const source = docsSource({ switched: network.switched, currentSsid: await network.currentNetwork(), robotSsid: config().get<string>("ssid") || undefined });
+    if (source === "online") {
+      await vscode.env.openExternal(vscode.Uri.parse(onlineDocsUrl(page)));
+      return;
+    }
+    await withRobot("opening the robot's copy of the docs", async (active) => {
+      await vscode.env.openExternal(vscode.Uri.parse(new URL(robotDocsPath(page), active.client.baseUrl).href));
     });
+  };
 
   /** Ask for the robot's Wi-Fi. Leaving the SSID empty means the extension never touches the network. */
   const setUpWifi = async () => {
@@ -245,6 +256,8 @@ export function activate(context: vscode.ExtensionContext): void {
     registerTracebackLinks(workspaceRoot, () => runEntry),
     vscode.window.onDidChangeActiveTextEditor(trackEditor),
     registerSheepHeaderSupport(),
+    registerRobotLint(workspaceRoot),
+    registerTypeHints(context),
     vscode.window.registerWebviewViewProvider(SidebarView.id, sidebar),
     vscode.workspace.onDidChangeConfiguration((e) => e.affectsConfiguration("robocon") && refresh()),
     {
@@ -352,8 +365,8 @@ export function activate(context: vscode.ExtensionContext): void {
         void vscode.window.showInformationMessage(`Robocon: saved ${picked.join(", ")} to the robot.`);
       }),
     ),
-    vscode.commands.registerCommand("robocon.openDocs", guard(() => openOnRobot("/docs/"))),
-    vscode.commands.registerCommand("robocon.openRulebook", guard(() => openOnRobot("/docs/assets/Rulebook.pdf"))),
+    vscode.commands.registerCommand("robocon.openDocs", guard(() => openDocsPage(""))),
+    vscode.commands.registerCommand("robocon.openRulebook", guard(() => openDocsPage(RULEBOOK))),
     vscode.commands.registerCommand(
       "robocon.uploadTeamImage",
       guard(async () => {

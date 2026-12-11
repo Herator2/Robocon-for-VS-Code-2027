@@ -123,7 +123,7 @@
         return row;
       }),
     );
-    for (const note of document.querySelectorAll("[data-link-note]")) note.textContent = model.robotLinkNote;
+    for (const note of document.querySelectorAll("[data-docs-note]")) note.textContent = model.docsNote;
     tick();
   }
 
