@@ -14,6 +14,31 @@ export function describeKey(key: string): string | undefined {
   return undefined;
 }
 
+/** Every key the robot reads, in the order the completion list shows them. */
+export const HEADER_KEYS = ["project_name", "enable_12v", "enable_5v", "servo0_pos", "servo1_pos", "servo2_pos", "servo3_pos"];
+
+export interface HeaderCompletion {
+  label: string;
+  detail: string;
+}
+
+/**
+ * What to offer while typing a `#::sheep:` line: its keys after `#::sheep:`, then `true`/`false` for
+ * the power switches. Nothing outside the header at the top of the file, where the robot would ignore it.
+ */
+export function headerCompletions(linesBefore: readonly string[], textBeforeCursor: string): HeaderCompletion[] {
+  if (!linesBefore.every((l) => parseHeaderLine(l))) return [];
+  if (/^#::sheep:\w*$/.test(textBeforeCursor)) return HEADER_KEYS.map((key) => ({ label: key, detail: describeKey(key)! }));
+  const value = /^#::sheep:\s*(\w+)\s*:\s*\w*$/.exec(textBeforeCursor);
+  if (value && value[1]!.startsWith("enable_")) {
+    return [
+      { label: "true", detail: `Switch the ${value[1]!.slice(7).toUpperCase()} power on before the code runs` },
+      { label: "false", detail: `Switch the ${value[1]!.slice(7).toUpperCase()} power off before the code runs` },
+    ];
+  }
+  return [];
+}
+
 /** Split a header line like the robot does: the key and the value are the first two `:`-separated parts. */
 export function parseHeaderLine(text: string): { key: string; value?: string } | undefined {
   if (!text.startsWith(PREFIX)) return undefined;

@@ -117,6 +117,9 @@ class PhyCamera(abc.ABC):
 class RoboConPiCamera(PhyCamera):
     """The camera built into the BrainBox. `Camera()` uses it by default."""
 
+    camera_model: str
+    """The camera's sensor: `imx219` (generation 2), `ov5647` (generation 3) or `ov9281` (global shutter)."""
+
     def __init__(self, start_res: tuple[int, int] | None = None, focal_lengths: dict[tuple[int, int], tuple[float, float]] | None = None) -> None: ...
     @property
     def res(self) -> tuple[int, int]: ...

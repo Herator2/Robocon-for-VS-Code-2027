@@ -17,6 +17,10 @@ VS Code extension for running and monitoring a Robocon robot (Shepherd v5) from 
 
 With Microsoft's Python extension (Pylance) installed, the extension can add type hints for the `robocon` library, so `I.motors`, `I.gpio[0].mode` and `C.capture()` complete and show their docs on hover. It asks once per workspace, then adds its hints to `python.analysis.extraPaths` in `.vscode/settings.json`. Turning it off removes them again.
 
+Snippets: `rc-init` (imports, `IO()` and `Camera()`), `rc-markers`, `rc-zone`, `rc-ultrasound`, `rc-encoder` and `rc-plot` (live dashboard plots), plus `sheep-name`, `sheep-12v`, `sheep-5v` and `sheep-servo` for the `#::sheep:` header, whose keys and values also complete as you type.
+
+The robot has fixed versions of its libraries, such as numpy 1.23 and scipy 1.9 (see [Libraries](https://docs.robocon.uk/programming/libraries/)). Code that runs on a newer version on your computer may not run on the robot, so to test locally, install the same versions in a virtual environment.
+
 Robot code is also checked for mistakes that would only show up on the robot, each with a link to the docs: the old `robot` library (with a quick fix to update it), a second `IO()` or `Camera()`, motor and pin numbers out of range, servos moved before their mode is set, and imports of packages the robot doesn't have.
 
 ## Settings
