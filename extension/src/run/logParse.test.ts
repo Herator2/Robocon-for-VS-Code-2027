@@ -29,20 +29,20 @@ describe("tracebacks", () => {
 describe("log parser", () => {
   it("reads the hardware report and plot samples across chunk boundaries", () => {
     const parser = new LogParser();
-    const log = "=== HARDWARE REPORT ===\r\nBattery: 10.5V\nBoard version: 2.0\nWarnings: LOW BATTERY, HOT\n=====\n@@plot speed 1.5\nhi\n@@plot turn -2\n";
+    const log = "------HARDWARE REPORT------\r\nPatch Version:     p1-3\nBattery Voltage: 10.5v\nRobocon Board:   Yes (v4)\n---------------------------\nBattery low\n@@plot speed 1.5\nhi\n@@plot turn -2\n";
     const results = [...log].map((c) => parser.push(c));
     expect(results.flatMap((r) => r.samples)).toEqual([
       { series: "speed", value: 1.5 },
       { series: "turn", value: -2 },
     ]);
     const hardware = results.find((r) => r.hardware)!.hardware!;
-    expect(hardware).toMatchObject({ batteryVolts: 10.5, warnings: ["LOW BATTERY", "HOT"] });
-    expect(hardware.fields["Board version"]).toBe("2.0");
+    expect(hardware).toMatchObject({ batteryVolts: 10.5, warnings: ["Battery low"] });
+    expect(hardware.fields["Robocon Board"]).toBe("Yes (v4)");
   });
 
-  it("reports no warnings for `none`, and drops half-read state on clear", () => {
+  it("reports no warnings when the hardware looks good, and drops half-read state on clear", () => {
     const parser = new LogParser();
-    expect(parser.push("=== HARDWARE REPORT ===\nWarnings: none\n====\n").hardware?.warnings).toEqual([]);
+    expect(parser.push("------HARDWARE REPORT------\nBattery Voltage: 11.95v\n------\n\nHardware looks good\n").hardware?.warnings).toEqual([]);
     parser.push("@@plot a ");
     expect(parser.push("\x1b[2J@@plot a 2\n").samples).toEqual([{ series: "a", value: 2 }]);
   });
@@ -69,8 +69,8 @@ describe("against the fake core", () => {
       session.connect();
       await expect.poll(() => session.isConnected).toBe(true);
       await session.start(zipWorkspace(root), "red", "dev");
-      await session.waitForState("post_run");
-      expect(session.hardware).toMatchObject({ batteryVolts: 10.2, warnings: ["LOW BATTERY"] });
+      await session.waitForState("postrun");
+      expect(session.hardware).toMatchObject({ batteryVolts: 10.2, warnings: ["Battery low"] });
       await expect.poll(() => session.plots.get("count")).toEqual([0, 1, 2]);
       await session.restart();
       await expect.poll(() => session.plots.size).toBe(0);

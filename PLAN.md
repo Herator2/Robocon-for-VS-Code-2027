@@ -131,10 +131,19 @@ Known OS risks:
    - the timing of `user/state` changes
    - macOS dongle drivers
 
+   Found on 2026-12-11 (Gen 2 brain, Linux, USB dongle), with all contract tests passing on it:
+   - The robot's DHCP **does** push a default route (`via 192.168.4.1`), so dongle mode needs never-default.
+     Dongle mode now keeps its own NetworkManager connection, `<ssid> (Robocon dongle)`, set up before it
+     connects; reusing the SSID's name changed the user's own profile for it instead.
+   - `robot.local` resolves in under 0.1 s once joined; the API answers about 0.5 s after `nmcli` starts.
+   - The run state after a run is `postrun`, not `post_run`.
+   - A client connecting after a run gets the log replayed.
+   - Still to check: macOS dongle drivers, and the hardware report's wording when something is wrong.
+
 ## M4 formats
 - **Tracebacks:** `File "/var/shepherd/usercode/current/x.py", line N` in the log terminal opens the workspace's `x.py` at line N. Paths that would leave the workspace are ignored.
 - **Plots:** student code prints `@@plot <series> <number>` on its own line. The dashboard draws the last 1000 values per series and clears them when the robot clears its log.
-- **Hardware panel:** the `Key: value` lines of the HARDWARE REPORT (the real layout is unchecked until M6; the fake core's is the assumed one), with `Warnings` highlighted. The last report is kept after the log clears.
+- **Hardware panel:** the `Key: value` lines of the HARDWARE REPORT (the Gen 2 layout, checked in M6: `------HARDWARE REPORT------`, `Battery Voltage: 11.95v`, then a verdict line under the closing rule). Any verdict but `Hardware looks good` is shown as a warning; the wording of a bad verdict is still unconfirmed. The last report is kept after the log clears.
 - **Camera:** the `camera` topic's base64 frames. Snapshots go to `.robocon/snapshots/`. Recordings are numbered images in `.robocon/recordings/<time>/`, since an encoder would be a heavy dependency. The extension only connects to the camera while the dashboard is open.
 
 ## M7 Editor support for the robocon library

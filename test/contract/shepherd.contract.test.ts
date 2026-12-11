@@ -9,7 +9,7 @@ const subscribe = async (topic: string, port?: number) => {
 };
 afterEach(() => open.splice(0).forEach((t) => t.close()));
 
-/** Reset the robot (from post_run) and wait until it reports `ready`. */
+/** Reset the robot (from postrun) and wait until it reports `ready`. */
 async function resetToReady() {
   const state = await subscribe("user/state");
   expect((await post("/control/reset")).status).toBe(200);
@@ -35,7 +35,7 @@ describe("shepherd v5 contract", () => {
     expect((await (await fetch(httpUrl("/files/list"))).json() as { files: string[] }).files).not.toContain(name);
   });
 
-  it("walks upload → ready → start → running → post_run → reset → ready, streaming the log", async () => {
+  it("walks upload → ready → start → running → postrun → reset → ready, streaming the log", async () => {
     const state = await subscribe("user/state");
     const log = await subscribe("robot/log");
 
@@ -44,8 +44,8 @@ describe("shepherd v5 contract", () => {
     await state.waitFor(() => states(state).includes("ready"));
 
     expect((await post("/control/start", { zone: "blue", mode: "dev" })).status).toBe(200);
-    await state.waitFor(() => states(state).includes("post_run"));
-    expect(states(state).slice(-3)).toEqual(["ready", "running", "post_run"]);
+    await state.waitFor(() => states(state).includes("postrun"));
+    expect(states(state).slice(-3)).toEqual(["ready", "running", "postrun"]);
     expect(log.messages.join("")).toContain("hello from usercode");
 
     // A client connecting after the run gets the log replayed.
@@ -64,7 +64,7 @@ describe("shepherd v5 contract", () => {
     await post("/control/start", { zone: "red", mode: "dev" });
     await log.waitFor((all) => all.join("").includes("started"));
     await post("/control/stop");
-    await state.waitFor(() => states(state).includes("post_run"));
+    await state.waitFor(() => states(state).includes("postrun"));
     await resetToReady();
   });
 
@@ -88,7 +88,7 @@ describe("shepherd v5 contract", () => {
     const log = await subscribe("robot/log");
     await post("/control/start", { zone: "red", mode: "dev" });
     await log.waitFor((all) => all.join("").includes("@@plot speed 1.5"));
-    expect(log.messages.join("")).toMatch(/=== HARDWARE REPORT ===\nBattery: [\d.]+V\n/);
+    expect(log.messages.join("")).toMatch(/-+HARDWARE REPORT-+\nPatch Version: +\S+\nBattery Voltage: +[\d.]+v\n/);
     await resetToReady();
   });
 

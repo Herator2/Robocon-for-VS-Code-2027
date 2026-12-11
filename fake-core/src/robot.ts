@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-export type RunState = "init" | "ready" | "running" | "post_run" | "patch";
+export type RunState = "init" | "ready" | "running" | "postrun" | "patch";
 export const ZONES = ["red", "yellow", "green", "blue"] as const;
 export const MODES = ["dev", "comp"] as const;
 export type Zone = (typeof ZONES)[number];
@@ -30,7 +30,7 @@ interface RobotEvents {
 
 /**
  * The robot's run lifecycle, mirroring shepherd-run: commands are queued and
- * handled in order, `start` only works from `ready`, a run ends in `post_run`,
+ * handled in order, `start` only works from `ready`, a run ends in `postrun`,
  * and only a reset (or upload) returns to `ready`, which clears the log.
  */
 export class Robot extends EventEmitter<RobotEvents> {
@@ -63,7 +63,7 @@ export class Robot extends EventEmitter<RobotEvents> {
 
   stop(): void {
     void this.enqueue(async () => {
-      if (this.state === "ready") this.setState("post_run");
+      if (this.state === "ready") this.setState("postrun");
       else await this.kill();
     });
   }
@@ -141,12 +141,12 @@ export class Robot extends EventEmitter<RobotEvents> {
       if (this.proc !== proc) return;
       this.proc = undefined;
       clearTimeout(this.timeout);
-      this.setState("post_run");
+      this.setState("postrun");
     });
     if (mode === "comp") this.timeout = setTimeout(() => void this.enqueue(() => this.kill()), this.options.compTimeoutMs);
   }
 
-  /** Kill the usercode and wait until it has exited; its `close` handler moves the state to `post_run`. */
+  /** Kill the usercode and wait until it has exited; its `close` handler moves the state to `postrun`. */
   private async kill(): Promise<void> {
     const proc = this.proc;
     if (!proc) return;
@@ -158,12 +158,14 @@ export class Robot extends EventEmitter<RobotEvents> {
   private hardwareReport(): string {
     const low = this.batteryVolts < LOW_BATTERY_VOLTS;
     return [
-      "=== HARDWARE REPORT ===",
-      `Battery: ${this.batteryVolts.toFixed(1)}V`,
-      "Board version: 2.0 (fake)",
-      "Motor driver: OK",
-      `Warnings: ${low ? "LOW BATTERY" : "none"}`,
-      "=======================",
+      // The Gen 2 brain's layout. Its wording for a problem is unconfirmed, so "Battery low" is a guess.
+      "------HARDWARE REPORT------",
+      "Patch Version:     fake",
+      `Battery Voltage: ${this.batteryVolts.toFixed(2)}v`,
+      "Robocon Board:   Yes (v4)",
+      "Motor Driver:  Cytron Board",
+      "---------------------------",
+      low ? "Battery low" : "Hardware looks good",
       "",
     ].join("\n");
   }
