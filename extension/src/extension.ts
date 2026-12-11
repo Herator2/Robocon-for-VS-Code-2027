@@ -76,6 +76,7 @@ export function activate(context: vscode.ExtensionContext): void {
         run: session.run,
         ...selection(),
         returnAfterPush: config().get("returnAfterPush", false),
+        saveBeforeRun: config().get("saveBeforeRun", false),
         activeFile,
         log: session.recentLog(6),
         projects,
@@ -180,7 +181,8 @@ export function activate(context: vscode.ExtensionContext): void {
         await context.workspaceState.update(request.type, request.type === "zone" ? request.zone : request.mode);
         return refresh();
       case "returnAfterPush":
-        return config().update("returnAfterPush", request.value, vscode.ConfigurationTarget.Global);
+      case "saveBeforeRun":
+        return config().update(request.type, request.value, vscode.ConfigurationTarget.Global);
       case "refreshProjects":
         return withRobot("comparing projects", refreshProjects);
     }
@@ -189,6 +191,8 @@ export function activate(context: vscode.ExtensionContext): void {
   const runOnRobot = async (entry?: string) => {
     const root = requireRoot();
     const active = requireSession();
+    // The zip is read from disk, so unsaved edits would otherwise be left out.
+    if (config().get("saveBeforeRun", false)) await vscode.workspace.saveAll(false);
     const zip = zipWorkspace(root, entry);
     await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Robocon: connecting to the robot" }, () =>
       network.ensureReachable(),

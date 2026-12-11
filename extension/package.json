@@ -169,6 +169,11 @@
           "default": false,
           "description": "Switch mode: go back to your own network as soon as the code is running (push and go), instead of when you run Disconnect (push and watch)."
         },
+        "robocon.saveBeforeRun": {
+          "type": "boolean",
+          "default": false,
+          "description": "Save every open file before Run pushes the workspace, so unsaved edits reach the robot."
+        },
         "robocon.homeNetwork": {
           "type": "string",
           "default": "",

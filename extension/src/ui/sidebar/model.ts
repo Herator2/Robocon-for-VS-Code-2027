@@ -21,6 +21,7 @@ export interface SidebarInput {
   zone: Zone;
   mode: Mode;
   returnAfterPush: boolean;
+  saveBeforeRun: boolean;
   /** The Python file open in the editor, relative to the workspace, when it isn't `main.py`. */
   activeFile?: string;
   log: string[];
@@ -65,6 +66,7 @@ export interface SidebarModel {
     caption: string;
     showReturnAfterPush: boolean;
     returnAfterPush: boolean;
+    saveBeforeRun: boolean;
   };
   log: string[];
   projects: { files: { name: string; note: string; mark: string; tone: Tone }[]; summary: string; empty: string };
@@ -150,6 +152,7 @@ export function sidebarModel(input: SidebarInput): SidebarModel {
       caption,
       showReturnAfterPush: !!ssid && networkMode === "switch",
       returnAfterPush: input.returnAfterPush,
+      saveBeforeRun: input.saveBeforeRun,
     },
     log: input.log,
     projects: {
@@ -185,7 +188,7 @@ export type SidebarRequest =
   | { type: "command"; command: string }
   | { type: "zone"; zone: Zone }
   | { type: "mode"; mode: Mode }
-  | { type: "returnAfterPush"; value: boolean }
+  | { type: "returnAfterPush" | "saveBeforeRun"; value: boolean }
   | { type: "refreshProjects" };
 
 export function parseRequest(message: unknown): SidebarRequest | undefined {
@@ -194,7 +197,7 @@ export function parseRequest(message: unknown): SidebarRequest | undefined {
   if (m.type === "command" && typeof m.command === "string" && SIDEBAR_COMMANDS.has(m.command)) return { type: "command", command: m.command };
   if (m.type === "zone" && ZONES.includes(m.zone as Zone)) return { type: "zone", zone: m.zone as Zone };
   if (m.type === "mode" && MODES.includes(m.mode as Mode)) return { type: "mode", mode: m.mode as Mode };
-  if (m.type === "returnAfterPush" && typeof m.value === "boolean") return { type: "returnAfterPush", value: m.value };
+  if ((m.type === "returnAfterPush" || m.type === "saveBeforeRun") && typeof m.value === "boolean") return { type: m.type, value: m.value };
   if (m.type === "refreshProjects") return { type: "refreshProjects" };
   return undefined;
 }
