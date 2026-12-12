@@ -31,6 +31,8 @@
   });
   const returnAfterPush = $("return-after-push");
   returnAfterPush.addEventListener("change", () => vscode.postMessage({ type: "returnAfterPush", value: returnAfterPush.checked }));
+  const saveBeforeRun = $("save-before-run");
+  saveBeforeRun.addEventListener("change", () => vscode.postMessage({ type: "saveBeforeRun", value: saveBeforeRun.checked }));
 
   const clock = (ms) => {
     const s = Math.max(0, Math.ceil(ms / 1000));
@@ -104,6 +106,7 @@
     $("stop").disabled = !run.canStop;
     $("return-row").hidden = !run.showReturnAfterPush;
     returnAfterPush.checked = run.returnAfterPush;
+    saveBeforeRun.checked = run.saveBeforeRun;
 
     $("log").replaceChildren(
       ...(model.log.length ? model.log : ["No output yet."]).map((line) =>

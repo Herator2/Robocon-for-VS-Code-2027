@@ -84,6 +84,7 @@ ${section(
   <div class="progress" id="progress" hidden><div id="progress-bar"></div></div>
 </div>
 <button class="button primary tall" data-command="robocon.run">${ICONS.play}<span id="run-label">Run</span></button>
+<label class="check"><input type="checkbox" id="save-before-run"><span>Save all files before running</span></label>
 <button class="button" id="run-file" data-command="robocon.runFile" title="Run the open file on the robot instead of main.py" hidden>${ICONS.play}<span id="run-file-label"></span></button>
 <div class="row">
   <button class="button" id="stop" data-command="robocon.stop">${ICONS.stop}Stop</button>

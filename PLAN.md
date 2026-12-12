@@ -110,7 +110,7 @@ Known OS risks:
 2. **M1 Fake core:** server, run states, the stub `robocon` package, fault injection, and passing contract tests.
 3. **M2 Core loop:**
    - Add Robot and the reachability check
-   - Run, Stop and Restart
+   - Run, Stop and Restart, with a "save all files before running" checkbox (`robocon.saveBeforeRun`), since Run zips the files on disk
    - a zone and mode picker
    - a log terminal that saves each run's log to `.robocon/logs/`
    - a status bar showing run state, the comp countdown and health

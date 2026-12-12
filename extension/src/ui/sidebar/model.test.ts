@@ -13,6 +13,7 @@ const base: SidebarInput = {
   zone: "red",
   mode: "dev",
   returnAfterPush: false,
+  saveBeforeRun: false,
   log: [],
 };
 
@@ -91,6 +92,8 @@ describe("sidebar requests", () => {
     expect(parseRequest({ type: "zone", zone: "purple" })).toBeUndefined();
     expect(parseRequest({ type: "mode", mode: "comp" })).toEqual({ type: "mode", mode: "comp" });
     expect(parseRequest({ type: "returnAfterPush", value: "yes" })).toBeUndefined();
+    expect(parseRequest({ type: "saveBeforeRun", value: true })).toEqual({ type: "saveBeforeRun", value: true });
+    expect(sidebarModel({ ...base, saveBeforeRun: true }).run.saveBeforeRun).toBe(true);
     expect(parseRequest(null)).toBeUndefined();
   });
 });
