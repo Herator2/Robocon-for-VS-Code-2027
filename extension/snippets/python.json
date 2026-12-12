@@ -1,6 +1,101 @@
 {
-  "Sheep project name": { "prefix": "sheep-name", "body": "#::sheep:project_name:${1:My robot}", "description": "Name shown in the log when the project loads" },
-  "Sheep 12V accessory power": { "prefix": "sheep-12v", "body": "#::sheep:enable_12v:${1|true,false|}", "description": "Switch 12V accessory power before the code runs" },
-  "Sheep 5V accessory power": { "prefix": "sheep-5v", "body": "#::sheep:enable_5v:${1|true,false|}", "description": "Switch 5V accessory power before the code runs" },
-  "Sheep servo start position": { "prefix": "sheep-servo", "body": "#::sheep:servo${1|0,1,2,3|}_pos:${2:0}", "description": "Set a servo's position before the code runs" }
+  "Sheep project name": {
+    "prefix": "sheep-name",
+    "body": "#::sheep:project_name:${1:My robot}",
+    "description": "Name shown in the log when the project loads"
+  },
+  "Sheep 12V accessory power": {
+    "prefix": "sheep-12v",
+    "body": "#::sheep:enable_12v:${1|true,false|}",
+    "description": "Switch 12V accessory power before the code runs"
+  },
+  "Sheep 5V accessory power": {
+    "prefix": "sheep-5v",
+    "body": "#::sheep:enable_5v:${1|true,false|}",
+    "description": "Switch 5V accessory power before the code runs"
+  },
+  "Sheep servo start position": {
+    "prefix": "sheep-servo",
+    "body": "#::sheep:servo${1|0,1,2,3|}_pos:${2:0}",
+    "description": "Set a servo's position before the code runs"
+  },
+  "Robocon setup": {
+    "prefix": "rc-init",
+    "description": "Import the robocon library and create IO (motors, servos, GPIO) and Camera (markers)",
+    "body": [
+      "import time",
+      "",
+      "import robocon",
+      "from robocon.brain import IO, OUTPUT, INPUT, INPUT_ANALOG, INPUT_PULLUP, PWM_SERVO, INPUT_ULTRASOUND, INPUT_QUADRATURE",
+      "from robocon.vision import Camera",
+      "from robocon.game import MARKER_TYPE, TEAM",
+      "",
+      "I = IO()  # motors, servos, GPIO and power; create it once",
+      "C = Camera()  # markers; create it once",
+      "",
+      "$0"
+    ]
+  },
+  "Robocon look for markers": {
+    "prefix": "rc-markers",
+    "description": "Take a photo and go through the markers it found",
+    "body": [
+      "for marker in C.capture():",
+      "    if marker.info.type == MARKER_TYPE.${1|POWER_STATION,REFUEL_STATION,ARENA|}:",
+      "        print(f\"Marker {marker.info.id}: {marker.dist:.2f} m away, {marker.bearing.y:.1f} degrees\")",
+      "        $0",
+      "else:",
+      "    print(\"No markers seen\")"
+    ]
+  },
+  "Robocon zone check": {
+    "prefix": "rc-zone",
+    "description": "Do something different depending on the starting zone",
+    "body": [
+      "if robocon.zone == robocon.TEAM.${1|RED,YELLOW,GREEN,BLUE|}:",
+      "    $0",
+      "else:",
+      "    pass"
+    ]
+  },
+  "Robocon ultrasound": {
+    "prefix": "rc-ultrasound",
+    "description": "Read an ultrasound distance sensor (trigger and echo pins)",
+    "body": [
+      "I.gpio[${1:0}].mode = OUTPUT  # trigger",
+      "I.gpio[${2:1}].mode = INPUT_ULTRASOUND  # echo",
+      "",
+      "",
+      "def distance():",
+      "    \"\"\"Distance in front of the sensor, in metres.\"\"\"",
+      "    I.gpio[${1:0}].digital = True",
+      "    I.gpio[${2:1}].ultrasound_reset()",
+      "    time.sleep(0.001)",
+      "    I.gpio[${1:0}].digital = False",
+      "    return I.gpio[${2:1}].ultrasound_read()",
+      "$0"
+    ]
+  },
+  "Robocon encoder": {
+    "prefix": "rc-encoder",
+    "description": "Count a quadrature encoder (signal A, then B on the next pin)",
+    "body": [
+      "I.gpio[${1:0}].mode = INPUT_QUADRATURE  # signal A",
+      "I.gpio[${2:1}].mode = INPUT_PULLUP  # signal B, on the next pin",
+      "I.gpio[${1:0}].qe_value = 0  # reset the count",
+      "$0"
+    ]
+  },
+  "Robocon plot": {
+    "prefix": "rc-plot",
+    "description": "Send a value to the dashboard's live plots",
+    "body": [
+      "def plot(series, value):",
+      "    \"\"\"Draw a point on the Robocon dashboard. series is one word, value a number.\"\"\"",
+      "    print(f\"@@plot {series} {value}\", flush=True)",
+      "",
+      "",
+      "plot(\"${1:speed}\", ${2:0})$0"
+    ]
+  }
 }

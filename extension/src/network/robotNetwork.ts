@@ -37,6 +37,11 @@ export class RobotNetwork {
     return this.returnTo;
   }
 
+  /** The Wi-Fi network the computer's main adapter is on, if the OS will say. */
+  currentNetwork(): Promise<string | undefined> {
+    return this.backend.current().catch(() => undefined);
+  }
+
   /** Do nothing if the robot already answers. Otherwise join its network and wait until it does. */
   async ensureReachable(): Promise<void> {
     if (await this.reachable()) return;

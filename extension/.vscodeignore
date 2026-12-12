@@ -2,6 +2,7 @@
 !out/extension.js
 !media/**
 !snippets/**
+!typings/**
 !package.json
 !README.md
 !LICENSE

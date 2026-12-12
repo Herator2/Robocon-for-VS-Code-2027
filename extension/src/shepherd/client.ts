@@ -2,7 +2,7 @@ export const ZONES = ["red", "yellow", "green", "blue"] as const;
 export const MODES = ["dev", "comp"] as const;
 export type Zone = (typeof ZONES)[number];
 export type Mode = (typeof MODES)[number];
-export type RunState = "init" | "ready" | "running" | "post_run" | "patch";
+export type RunState = "init" | "ready" | "running" | "postrun" | "patch";
 
 export interface Endpoints {
   http: string;

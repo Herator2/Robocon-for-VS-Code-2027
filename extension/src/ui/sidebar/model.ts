@@ -14,6 +14,8 @@ export interface SidebarInput {
   connected: boolean;
   /** Switch mode: the network the adapter will go back to. */
   returnTo?: string;
+  /** The robot's Wi-Fi is this computer's only network, so the docs open from the robot. */
+  docsFromRobot?: boolean;
   state?: RunState;
   offline: string[];
   hardware?: HardwareReport;
@@ -71,16 +73,16 @@ export interface SidebarModel {
   log: string[];
   projects: { files: { name: string; note: string; mark: string; tone: Tone }[]; summary: string; empty: string };
   /** Under Docs and Rulebook: where they open from. */
-  robotLinkNote: string;
+  docsNote: string;
 }
 
-const STEPS: RunState[] = ["init", "ready", "running", "post_run"];
-const STATE_LABEL: Record<RunState, string> = { init: "Starting", ready: "Ready", running: "Running", post_run: "Finished", patch: "Patching" };
+const STEPS: RunState[] = ["init", "ready", "running", "postrun"];
+const STATE_LABEL: Record<RunState, string> = { init: "Starting", ready: "Ready", running: "Running", postrun: "Finished", patch: "Patching" };
 const CAPTION: Record<RunState, string> = {
   init: "The robot is starting up",
   ready: "Press Run to push main.py",
   running: "Started outside VS Code",
-  post_run: "Run finished",
+  postrun: "Run finished",
   patch: "Applying a patch",
 };
 const SYNC = {
@@ -111,8 +113,9 @@ export function sidebarModel(input: SidebarInput): SidebarModel {
   const chips: SidebarModel["robot"]["chips"] = [];
   if (hardware?.batteryVolts !== undefined) chips.push({ label: `${hardware.batteryVolts.toFixed(1)} V`, tone: connected ? "ok" : "muted" });
   if (connected) chips.push(input.offline.length ? { label: `${input.offline.join(", ")} offline`, tone: "warn" } : { label: "Services up", tone: "ok" });
-  const board = hardware?.fields["Board version"];
-  if (board) chips.push({ label: `Board ${board}`, tone: "muted" });
+  // "Yes (v4)" on a Gen 2 brain.
+  const board = hardware?.fields["Robocon Board"];
+  if (board) chips.push({ label: `Board ${/\((.+)\)/.exec(board)?.[1] ?? board}`, tone: "muted" });
   if (hardware?.warnings.length) chips.push({ label: hardware.warnings.join(", "), tone: "warn" });
 
   const startedAt = running && input.run ? input.run.startedAt.getTime() : undefined;
@@ -160,7 +163,7 @@ export function sidebarModel(input: SidebarInput): SidebarModel {
       summary: projects ? `${onRobot} on robot` : "",
       empty: projects ? "No Python projects here or on the robot." : "Connect to the robot to compare projects.",
     },
-    robotLinkNote: connected ? "Opens from the robot" : away ? "Joins the robot to open" : "Needs the robot's network",
+    docsNote: input.docsFromRobot ? "The robot's copy, while on its Wi-Fi" : "docs.robocon.uk",
   };
 }
 

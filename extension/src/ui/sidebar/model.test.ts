@@ -21,11 +21,11 @@ describe("sidebar model", () => {
   it("shows a connected, ready robot with Run as the only way forward", () => {
     const m = sidebarModel({
       ...base,
-      hardware: { fields: { Battery: "11.8V", "Board version": "2.0" }, batteryVolts: 11.8, warnings: [] },
+      hardware: { fields: { "Battery Voltage": "11.8v", "Robocon Board": "Yes (v4)" }, batteryVolts: 11.8, warnings: [] },
     });
     expect(m.robot).toMatchObject({ name: "RoboCon2027-A4F2", detail: "robot.local · Switch mode", status: "Connected", tone: "ok" });
     expect(m.robot.statusDetail).toBe("Wi-Fi borrowed from HomeNet");
-    expect(m.robot.chips.map((c) => c.label)).toEqual(["11.8 V", "Services up", "Board 2.0"]);
+    expect(m.robot.chips.map((c) => c.label)).toEqual(["11.8 V", "Services up", "Board v4"]);
     expect(m.robot).toMatchObject({ canDisconnect: true, canReattach: false, reattachPrimary: false });
     expect(m.run).toMatchObject({ step: 1, live: true, runLabel: "Run", canStop: false, showReturnAfterPush: true });
     expect(m.run.runFileLabel).toBeUndefined();
@@ -44,7 +44,8 @@ describe("sidebar model", () => {
     expect(m.robot).toMatchObject({ status: "Not attached", statusDetail: "Last seen running", canDisconnect: false, canReattach: true, reattachPrimary: true });
     expect(m.robot.banner).toContain("own Wi-Fi");
     expect(m.run).toMatchObject({ live: false, badge: "Last seen running", runLabel: "Run again", startedAt: undefined });
-    expect(m.robotLinkNote).toBe("Joins the robot to open");
+    expect(m.docsNote).toBe("docs.robocon.uk");
+    expect(sidebarModel({ ...base, returnTo: "HomeWiFi", docsFromRobot: true }).docsNote).toBe("The robot's copy, while on its Wi-Fi");
   });
 
   it("warns about offline services and hardware warnings", () => {

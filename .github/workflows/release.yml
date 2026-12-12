@@ -23,23 +23,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - name: Next version
-        run: |
-          LAST=$(git tag --list 'v0.*.*' --sort=-v:refname | head -n1)
-          if [ -z "$LAST" ]; then
-            VERSION=0.0.1
-          else
-            IFS=. read -r _ Y X <<< "${LAST#v}"
-            if [ "${{ inputs.bump }}" = minor ]; then VERSION="0.$((Y + 1)).0"; else VERSION="0.$Y.$((X + 1))"; fi
-          fi
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
       - name: Package VSIX
-        run: npm run package -w extension -- "$VERSION" --no-git-tag-version --out "../robocon-vscode-$VERSION.vsix"
+        run: npm run package -w extension -- ${{ inputs.bump }}
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          VSIX="robocon-vscode-$VERSION.vsix"
+          VSIX="extension/robocon-vscode-$VERSION.vsix"
           cat > notes.md <<EOF
           VS Code extension for running and monitoring a Robocon robot (Shepherd v5).
 

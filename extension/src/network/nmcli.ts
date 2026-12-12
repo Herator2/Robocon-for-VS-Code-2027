@@ -15,6 +15,9 @@ export function splitTerse(line: string): string[] {
   return [...fields, field];
 }
 
+/** The NetworkManager connection dongle mode keeps for a robot's network. */
+export const dongleConnectionName = (ssid: string) => `${ssid} (Robocon dongle)`;
+
 /** Linux, through NetworkManager. The token for a network is its connection name. */
 export function nmcli(run: Run): NetworkBackend {
   const nm = (...args: string[]) => run("nmcli", args);
@@ -29,13 +32,26 @@ export function nmcli(run: Run): NetworkBackend {
     },
 
     async join(ssid, password, { iface, neverDefault } = {}) {
-      const ifname = iface ? ["ifname", iface] : [];
-      await nm("device", "wifi", "connect", ssid, "password", password, ...ifname);
-      if (neverDefault) {
-        // `wifi connect` names the new connection after the SSID.
-        await nm("connection", "modify", "id", ssid, "ipv4.never-default", "yes");
-        await nm("connection", "up", "id", ssid, ...ifname);
+      if (!neverDefault) {
+        await nm("device", "wifi", "connect", ssid, "password", password, ...(iface ? ["ifname", iface] : []));
+        return;
       }
+      // A connection of our own, so one the user already has for this SSID (often pinned to their main
+      // adapter) is never changed, and never-default is set before connecting: the robot's DHCP does push
+      // a default route.
+      const name = dongleConnectionName(ssid);
+      const settings = [
+        "connection.interface-name", iface ?? "",
+        "802-11-wireless.ssid", ssid,
+        "wifi-sec.key-mgmt", "wpa-psk",
+        "wifi-sec.psk", password,
+        "ipv4.never-default", "yes",
+        "ipv6.never-default", "yes",
+      ];
+      const names = (await nm("-t", "-f", "NAME", "connection", "show")).split("\n").map((l) => splitTerse(l)[0]);
+      if (names.includes(name)) await nm("connection", "modify", "id", name, ...settings);
+      else await nm("connection", "add", "type", "wifi", "con-name", name, ...settings);
+      await nm("connection", "up", "id", name);
     },
 
     async rejoin(network) {

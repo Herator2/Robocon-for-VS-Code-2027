@@ -18,7 +18,7 @@
   "main": "./out/extension.js",
   "scripts": {
     "bundle": "node esbuild.mjs",
-    "package": "npm run bundle && vsce package --no-dependencies --allow-missing-repository"
+    "package": "npm run bundle && node package.mjs"
   },
   "activationEvents": [
     "onStartupFinished"
@@ -76,7 +76,7 @@
       },
       {
         "command": "robocon.openDocs",
-        "title": "Robocon: Open Robot Docs"
+        "title": "Robocon: Open Docs"
       },
       {
         "command": "robocon.openRulebook",
@@ -91,13 +91,21 @@
         "title": "Robocon: Upload Patch"
       },
       {
+        "command": "robocon.enableTypeHints",
+        "title": "Robocon: Turn On Code Completion for robocon"
+      },
+      {
+        "command": "robocon.disableTypeHints",
+        "title": "Robocon: Turn Off Code Completion for robocon"
+      },
+      {
         "command": "robocon.openSettings",
         "title": "Robocon: Open Settings",
         "icon": "$(settings-gear)"
       }
     ],
     "viewsContainers": {
-      "secondarySidebar": [
+      "activitybar": [
         {
           "id": "robocon",
           "title": "Robocon",
@@ -178,6 +186,22 @@
           "type": "string",
           "default": "",
           "description": "macOS: the network to return to, for when macOS will not say which one you are on."
+        },
+        "robocon.typeHints": {
+          "type": "string",
+          "enum": [
+            "ask",
+            "on",
+            "off"
+          ],
+          "enumDescriptions": [
+            "Ask once in each workspace that has robot code.",
+            "Add the robocon type hints to python.analysis.extraPaths for this workspace.",
+            "Leave python.analysis.extraPaths alone, and remove the robocon type hints if they were added."
+          ],
+          "default": "ask",
+          "scope": "resource",
+          "markdownDescription": "Code completion, hover docs and type checking for the `robocon` library, through the Python extension (Pylance). Turning it on adds the extension's type hints to `python.analysis.extraPaths` in the workspace settings."
         }
       }
     },

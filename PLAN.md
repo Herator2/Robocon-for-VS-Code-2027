@@ -25,7 +25,7 @@ watch the logs, with or without a second Wi-Fi adapter.
 | WS `:10100` status summary, plus `{service}/status` messages | Robot health |
 | `/files/{list,load,save,delete}` | Import from and sync with the robot's project storage, Python files only |
 | `/upload/team-image`, `/patch/upload` | Team image and patch commands |
-| `/docs/`, `/docs/assets/Rulebook.pdf` | Offline docs |
+| `/docs/`, `/docs/assets/Rulebook.pdf` | Offline copy of the docs, used while the robot's Wi-Fi is the only network |
 | `#::sheep:KEY:VAL` header lines in `main.py` | Editor support for `project_name`, `enable_12v`, `enable_5v`, `servoN_pos` |
 | HARDWARE REPORT printed at the start of each run | Hardware panel (battery, board version, motor driver, warnings) |
 
@@ -121,7 +121,7 @@ Known OS risks:
 6. **M5 Workflow (done):**
    - import from and optionally sync with the robot's project storage (Python only)
    - `#::sheep:` header snippets, hover help and validation
-   - offline docs and rulebook
+   - docs and rulebook (online, or the robot's copy while on its Wi-Fi only)
    - team image upload
    - patch upload, behind a confirmation dialog
 7. **M6 Hardware session:** run the contract tests on a real Gen 2 brain and check what couldn't be checked without one:
@@ -131,16 +131,32 @@ Known OS risks:
    - the timing of `user/state` changes
    - macOS dongle drivers
 
+   Found on 2026-12-11 (Gen 2 brain, Linux, USB dongle), with all contract tests passing on it:
+   - The robot's DHCP **does** push a default route (`via 192.168.4.1`), so dongle mode needs never-default.
+     Dongle mode now keeps its own NetworkManager connection, `<ssid> (Robocon dongle)`, set up before it
+     connects; reusing the SSID's name changed the user's own profile for it instead.
+   - `robot.local` resolves in under 0.1 s once joined; the API answers about 0.5 s after `nmcli` starts.
+   - The run state after a run is `postrun`, not `post_run`.
+   - A client connecting after a run gets the log replayed.
+   - Still to check: macOS dongle drivers, and the hardware report's wording when something is wrong.
+
 ## M4 formats
 - **Tracebacks:** `File "/var/shepherd/usercode/current/x.py", line N` in the log terminal opens the workspace's `x.py` at line N. Paths that would leave the workspace are ignored.
 - **Plots:** student code prints `@@plot <series> <number>` on its own line. The dashboard draws the last 1000 values per series and clears them when the robot clears its log.
-- **Hardware panel:** the `Key: value` lines of the HARDWARE REPORT (the real layout is unchecked until M6; the fake core's is the assumed one), with `Warnings` highlighted. The last report is kept after the log clears.
+- **Hardware panel:** the `Key: value` lines of the HARDWARE REPORT (the Gen 2 layout, checked in M6: `------HARDWARE REPORT------`, `Battery Voltage: 11.95v`, then a verdict line under the closing rule). Any verdict but `Hardware looks good` is shown as a warning; the wording of a bad verdict is still unconfirmed. The last report is kept after the log clears.
 - **Camera:** the `camera` topic's base64 frames. Snapshots go to `.robocon/snapshots/`. Recordings are numbered images in `.robocon/recordings/<time>/`, since an encoder would be a heavy dependency. The extension only connects to the camera while the dashboard is open.
+
+## M7 Editor support for the robocon library
+- **Stubs:** `extension/typings/robocon/` holds `.pyi` stubs for the student-facing API of `systemetric/robot` master (`robocon`, `robocon.brain`, `robocon.vision`, `robocon.game`), with docstrings and links taken from docs.robocon.uk. They are copied to the extension's global storage (a path that stays the same across updates) and added to the workspace's `python.analysis.extraPaths`, after asking once (`robocon.typeHints`). Like plain Python, the stubs don't let `import robocon` reach `robocon.brain`.
+- **Checks** (`src/editor/robotLint.ts`, line-based with comments and strings blanked out): the old `robot` module, with a quick fix that rewrites to `IO`/`Camera`; `robocon.brain`/`robocon.vision` used after only `import robocon` (works on the robot only because `usercode.py` preloads them; quick fix adds the import); a second `IO()`/`Camera()`; literal motor numbers other than 0 and 1, pin numbers outside 0-3, motor powers outside -100..100 or between -1 and 1; a servo moved with no `PWM_SERVO` mode set in the file; imports that are neither stdlib, installed on the robot, nor in the project.
+- **Snippets and completion:** `rc-init`, `rc-markers`, `rc-zone`, `rc-ultrasound`, `rc-encoder`, `rc-plot`; `#::sheep:` keys and `true`/`false` values complete inside the header. Hover docs for `robocon` come from the stubs' docstrings, which link to docs.robocon.uk.
+- **Keeping it honest:** the fake core's `robocon` is a real package with the library's enums, constants and errors (`IndexError`, `IOError`, `RuntimeError`), so `from robocon.brain import IO` and `robocon.zone == robocon.TEAM.RED` behave as on a robot. Like the robot, `import robocon` reaches `robocon.brain` because it is preloaded. `test/stubs/docs_examples.py` holds the docs' examples: pyright checks it against the stubs (`npm run test:stubs`, with `mistakes.py` holding errors it must catch) and a unit test runs it on the fake. `scripts/check-robocon-api.py` compares the names in the stubs and the fake with `systemetric/robot`: CI uses the commit in `scripts/robocon-library.ref`, and a weekly workflow uses master, failing when the library moves on.
+- **Docs vs code:** the docs call it `detection.id`; the library has `detection.tag_id`. The stubs follow the code.
 
 ## M5 notes
 - **Projects:** `/files/list` never includes `main.py`, so import and save skip it. Only top-level `.py` files are touched, and both commands ask before overwriting. Syncing is manual (two commands), not automatic.
 - **Headers:** only the unbroken run of `#::sheep:` lines at the top of a file counts. A line the robot would ignore or misread gets a warning marker. Snippets are `sheep-name`, `sheep-12v`, `sheep-5v` and `sheep-servo`.
-- **Docs and rulebook** open in the browser from the robot (so they need the robot's network). **Team image** and **patch** are uploaded as multipart `file`; a patch asks for confirmation first.
+- **Docs and rulebook** always open from docs.robocon.uk, except while the robot's Wi-Fi is this computer's only network (switch mode has borrowed the adapter, or the current Wi-Fi is the robot's): then they open the robot's copy. A dongle keeps the main Wi-Fi, so it doesn't count. **Team image** and **patch** are uploaded as multipart `file`; a patch asks for confirmation first.
 
 ## Non-goals
 - Blockly
